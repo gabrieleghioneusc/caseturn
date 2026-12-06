@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+/* Theme follows <html data-theme="system|light|dark"> (cookie-backed, set from the profile menu). */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme="system"], [data-theme="system"] *) {
+      @slot;
+    }
+  }
+}
+
+/* Dynasty Labs brand (HQ files 2.GTM/brand/2026-11-23-brand-guidelines.md): ivory is the page, black is the accent,
+   text is ink or grey, pastels only fill small shapes. Dark mode: ivory and grey on black. */
+:root {
+  --bg: #FBFAF8;            /* ivory: the page */
+  --panel: #FBFAF8;
+  --panel-2: #F1F0EE;       /* band: hover, selected, board columns */
+  --sunken: #F1F0EE;
+  --border: #E4E2DE;        /* deep band: card edges */
+  --border-strong: #D3D0CA; /* line: hairlines, rules */
+  --text: #111212;          /* ink */
+  --muted: #5C5955;         /* text 2 */
+  --faint: #8C877F;         /* label */
+  --won: #3E7B3A;           /* money won (Engagements): the brand green, deep enough to read */
+  --accent: #000000;        /* black is the accent */
+  --accent-soft: #F1F0EE;
+  --accent-text: #FBFAF8;
+  --glow: transparent;
+  --shadow: none;
+  --shadow-lg: 0 24px 48px -16px rgb(17 18 18 / 0.18), 0 0 0 1px #D3D0CA;
+  --dots: rgb(17 18 18 / 0.07);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #000000;            /* black */
+  --panel: #000000;
+  --panel-2: #161615;
+  --sunken: #0B0B0B;
+  --border: #242422;        /* ivory at ~14% */
+  --border-strong: #3A3936;
+  --text: #FBFAF8;          /* ivory */
+  --muted: #A8A5A0;         /* ivory at ~64% */
+  --faint: #8C877F;         /* label */
+  --won: #A9D69B;           /* money won, on black */
+  --accent: #FBFAF8;
+  --accent-soft: #161615;
+  --accent-text: #000000;
+  --glow: transparent;
+  --shadow: none;
+  --shadow-lg: 0 24px 64px -12px rgb(0 0 0 / 0.9), 0 0 0 1px #3A3936;
+  --dots: transparent;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --bg: #000000;            /* black */
+    --panel: #000000;
+    --panel-2: #161615;
+    --sunken: #0B0B0B;
+    --border: #242422;        /* ivory at ~14% */
+    --border-strong: #3A3936;
+    --text: #FBFAF8;          /* ivory */
+    --muted: #A8A5A0;         /* ivory at ~64% */
+    --faint: #8C877F;         /* label */
+    --won: #A9D69B;           /* money won, on black */
+    --accent: #FBFAF8;
+    --accent-soft: #161615;
+    --accent-text: #000000;
+    --glow: transparent;
+    --shadow: none;
+    --shadow-lg: 0 24px 64px -12px rgb(0 0 0 / 0.9), 0 0 0 1px #3A3936;
+    --dots: transparent;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-sunken: var(--sunken);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-fg: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  /* The one text color besides ink: money won on Engagements (Gabri, 2026-11-30). */
+  --color-won: var(--won);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--accent-text);
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+  /* Two faces in the UI (Alex, 2026-11-24): Inter for everything (titles too), Geist Mono for labels and data. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* The logo stays as it was: the "Polaris" wordmark next to the mark keeps Inter Tight. */
+  --font-logo: var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* The six brand pastels: fills for small shapes (dots, chips, diagrams), never text. */
+  --color-pastel-red: #F2B8B2;
+  --color-pastel-orange: #F6CDA5;
+  --color-pastel-yellow: #F3E3A3;
+  --color-pastel-green: #BFDFB2;
+  --color-pastel-blue: #B5D3EE;
+  --color-pastel-purple: #CFC0EA;
+}
+
+/* Hard-edged, like dynastylabs.co (buttons are rectangles, Alex 2026-11-09). Circles (rounded-full) stay round. */
+@theme {
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
+  /* Status fills become brand pastels; their text shades become ink (text never changes color). */
+  --color-emerald-500: #BFDFB2;
+  --color-amber-500: #F6CDA5;
+  --color-sky-500: #B5D3EE;
+  --color-violet-500: #CFC0EA;
+  --color-emerald-300: var(--text); --color-emerald-400: var(--text); --color-emerald-600: var(--text); --color-emerald-700: var(--text);
+  --color-amber-300: var(--text); --color-amber-400: var(--text); --color-amber-600: var(--text); --color-amber-700: var(--text);
+  --color-sky-300: var(--text); --color-sky-700: var(--text);
+  --color-violet-300: var(--text); --color-violet-700: var(--text);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  overflow-x: clip;
+}
+
+body {
+  font-feature-settings: "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--text);
+  color: var(--bg);
+}
+
+/* Headline that fades into grey at the end, like the marketing site. */
+.text-fade {
+  background: linear-gradient(90deg, var(--text) 55%, color-mix(in oklab, var(--text) 35%, transparent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bg-dots {
+  background-image: radial-gradient(var(--dots) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-rise { animation: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.animate-breathe { animation: breathe 1.4s ease-in-out infinite; }
+
+.tabular { font-variant-numeric: tabular-nums; }
