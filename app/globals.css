@@ -12,7 +12,7 @@
   }
 }
 
-/* Dynasty Labs brand (HQ files 2.GTM/brand/2026-11-23-brand-guidelines.md): ivory is the page, black is the accent,
+/* Palette: ivory is the page, black is the accent,
    text is ink or grey, pastels only fill small shapes. Dark mode: ivory and grey on black. */
 :root {
   --bg: #FBFAF8;            /* ivory: the page */

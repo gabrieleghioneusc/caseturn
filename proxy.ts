@@ -12,5 +12,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!unlock|api/unlock|_next|brand/|favicon.ico).*)"],
+  matcher: ["/((?!unlock|api/unlock|_next|icon.svg|favicon.ico).*)"],
 };
