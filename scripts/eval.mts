@@ -304,6 +304,7 @@ log(`CaseTurn eval · ${LABEL} · ${RUNS} run(s) · mode ${MODE} · case model $
 const results: Result[] = [];
 const cases: { run: number; industry: string; title: string; attempts: string[][] }[] = [];
 let industryIndex = 0;
+let stopped = "";
 
 for (let run = 1; run <= RUNS; run++) {
   let packet: CasePacket | null = null;
@@ -315,9 +316,19 @@ for (let run = 1; run <= RUNS; run++) {
       packet = b.packet;
       cases.push({ run, industry, title: b.packet.title, attempts: b.attempts });
       log(`  ${b.packet.title} (validation attempts: ${b.attempts.map((a) => a.length).join(" → ")} errors)`);
-    } else log(`  failed: ${b.error}`);
+    } else {
+      log(`  failed: ${b.error}`);
+      if (/limit/i.test(b.error ?? "")) {
+        log("  waiting 65s for the per-minute limit…");
+        await sleep(65_000);
+      }
+    }
   }
-  if (!packet) throw new Error("Couldn't build a case for this run.");
+  if (!packet) {
+    log(`  couldn't build a case for run ${run}; stopping here.`);
+    stopped = `Run ${run}: no case could be built (model limit reached).`;
+    break;
+  }
   await writeFile(path.join(outDir, `case-run${run}.json`), JSON.stringify(packet, null, 2));
 
   for (const t of TESTS.filter((t) => !ONLY || ONLY.includes(t.n))) {
@@ -332,10 +343,12 @@ for (let run = 1; run <= RUNS; run++) {
     }
     const sid = results.at(-1)!.session;
     if (sid) await cp(path.join(process.cwd(), ".data", "sessions", `${sid}.json`), path.join(outDir, "sessions", `test${t.n}-run${run}-${sid}.json`)).catch(() => {});
+    await writeReport();
   }
 }
 
-// ---------- report ----------
+// ---------- report (rewritten after every test, so a crash or limit keeps what ran) ----------
+async function writeReport() {
 const passed = results.filter((r) => r.pass).length;
 const tests = TESTS.filter((t) => !ONLY || ONLY.includes(t.n));
 const md = [
@@ -343,7 +356,7 @@ const md = [
   "",
   `${new Date().toLocaleString("en-US")} · mode ${MODE} · case model ${MODELS.case} · live model ${MODELS.live} · OpenAI backup ${FALLBACK_ON ? "on" : "off"} · ${RUNS} run(s)`,
   "",
-  `**${passed}/${results.length} passed**`,
+  `**${passed}/${results.length} passed**${stopped ? ` · stopped early: ${stopped}` : ""}`,
   "",
   "Cases: " + cases.map((c) => `run ${c.run} ${c.industry} "${c.title}" (validation errors per attempt: ${c.attempts.map((a) => a.length).join(" → ")})`).join("; "),
   "",
@@ -361,4 +374,8 @@ const md = [
 ].join("\n");
 await writeFile(path.join(outDir, "results.json"), JSON.stringify({ label: LABEL, mode: MODE, models: MODELS, fallback: FALLBACK_ON, runs: RUNS, cases, results }, null, 2));
 await writeFile(path.join(outDir, "summary.md"), md);
-log(`\n${passed}/${results.length} passed → ${path.relative(process.cwd(), path.join(outDir, "summary.md"))}`);
+return passed;
+}
+
+const passed = await writeReport();
+log(`\n${passed}/${results.length} passed${stopped ? ` (stopped early: ${stopped})` : ""} → ${path.relative(process.cwd(), path.join(outDir, "summary.md"))}`);
