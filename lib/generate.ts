@@ -1,12 +1,11 @@
 import "server-only";
 import { google } from "@ai-sdk/google";
 import { generateText, Output } from "ai";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { caseSchema, type CasePacket } from "./case";
-import { model, traced } from "./ai";
+import { caseCall, model, traced } from "./ai";
 import { updateSession, type TraceEvent } from "./store";
 import { validateCase } from "./validate";
+import { getRecord, putRecord } from "./records";
 
 /**
  * Builds a case in four stages, each its own model call or check:
@@ -16,31 +15,35 @@ import { validateCase } from "./validate";
 
 type Research = { text: string; sources: { title: string; url: string }[] };
 
-const RESEARCH_DIR = path.join(process.cwd(), ".data", "research");
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
 
+/** Web search has no free allowance on some keys. After a quota error, skip it for an hour instead of paying the wait
+ *  on every case; the case is then written without real-world sources. */
+let searchBlockedUntil = 0;
+
 async function research(industry: string): Promise<{ research: Research | null; event?: TraceEvent }> {
-  const cacheFile = path.join(RESEARCH_DIR, `${slug(industry)}.json`);
-  try {
-    return { research: JSON.parse(await readFile(cacheFile, "utf8")) };
-  } catch {}
+  const cached = await getRecord<Research>("research", slug(industry));
+  if (cached) return { research: cached };
+  if (Date.now() < searchBlockedUntil) {
+    return { research: null, event: { at: new Date().toISOString(), stage: "research", ok: false, error: "Skipped: web search hit its quota within the last hour." } };
+  }
 
   const prompt =
     `Search the web for how a typical ${industry} business makes money: what it charges, its main cost lines, and a recent trend ` +
     `that has squeezed or helped profits. Answer in 4-6 short factual bullets, each naming its source.`;
   const { result, event } = await traced(
-    "research",
+    "case", "research",
     { prompt },
-    () => generateText({ model: model(), tools: { google_search: google.tools.googleSearch({}) }, prompt }),
+    () => generateText({ model: model("case"), tools: { google_search: google.tools.googleSearch({}) }, prompt, ...caseCall(), maxRetries: 0 }),
     (r) => ({ output: { text: r.text, sources: r.sources }, usage: r.usage }),
   );
-  if (!result) return { research: null, event };
+  if (!result) {
+    if (/limit|quota/i.test(event.error ?? "")) searchBlockedUntil = Date.now() + 60 * 60_000;
+    return { research: null, event };
+  }
   const sources = result.sources.flatMap((s) => (s.sourceType === "url" ? [{ title: s.title ?? new URL(s.url).hostname, url: s.url }] : []));
   const r: Research = { text: result.text, sources: [...new Map(sources.map((s) => [s.url, s])).values()].slice(0, 8) };
-  if (r.sources.length) {
-    await mkdir(RESEARCH_DIR, { recursive: true });
-    await writeFile(cacheFile, JSON.stringify(r, null, 2));
-  }
+  if (r.sources.length) await putRecord("research", slug(industry), r);
   return { research: r, event };
 }
 
@@ -65,10 +68,9 @@ function prompt(industry: string, r: Research | null) {
 }
 
 async function write(system: string, userPrompt: string, stage: "generate" | "repair") {
-  return traced(
-    stage,
+  return traced("case", stage,
     { system, prompt: userPrompt },
-    () => generateText({ model: model(), output: Output.object({ schema: caseSchema }), system, prompt: userPrompt }),
+    () => generateText({ model: model("case"), output: Output.object({ schema: caseSchema }), system, prompt: userPrompt, ...caseCall() }),
     (r) => ({ output: r.output, usage: r.usage }),
   );
 }

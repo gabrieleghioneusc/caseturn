@@ -125,10 +125,9 @@ export async function runTurn(s: Session, candidateText: string): Promise<TurnRe
 
   const msgs = messages(s.turns, candidateText);
   const call = (system: string, stage: string) =>
-    traced(
-      stage,
+    traced("live", stage,
       { system, messages: msgs },
-      () => generateText({ model: model(), system, messages: msgs, tools, stopWhen: stepCountIs(5) }),
+      () => generateText({ model: model("live"), system, messages: msgs, tools, stopWhen: stepCountIs(5) }),
       (r) => ({
         output: r.text,
         tools: r.steps.flatMap((st) =>

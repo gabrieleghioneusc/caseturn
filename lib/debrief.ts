@@ -1,7 +1,7 @@
 import "server-only";
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { model, traced } from "./ai";
+import { caseCall, model, traced } from "./ai";
 import { close } from "./expr";
 import { updateSession, type Session } from "./store";
 import { computeSteps } from "./validate";
@@ -58,9 +58,9 @@ Transcript:
 ${transcript}`;
 
   const { result, event } = await traced(
-    "debrief",
+    "case", "debrief",
     { system, prompt },
-    () => generateText({ model: model(), output: Output.object({ schema: feedbackSchema }), system, prompt }),
+    () => generateText({ model: model("case"), output: Output.object({ schema: feedbackSchema }), system, prompt, ...caseCall() }),
     (r) => ({ output: r.output, usage: r.usage }),
   );
   if (!result) {

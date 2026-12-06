@@ -17,9 +17,9 @@ export async function transcribe(s: Session, audio: Uint8Array, mediaType: strin
     "Output only the transcript. If there's no speech, output nothing.";
 
   const { result, event } = await traced(
-    "transcribe",
+    "live", "transcribe",
     { prompt, audioBytes: audio.byteLength, mediaType },
-    () => generateText({ model: model(), messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "file", data: audio, mediaType }] }] }),
+    () => generateText({ model: model("live"), messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "file", data: audio, mediaType }] }] }),
     (r) => ({ output: r.text, usage: r.usage }),
   );
   await updateSession(s.id, (x) => void x.trace.push(event));
