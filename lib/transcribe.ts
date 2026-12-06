@@ -1,6 +1,7 @@
 import "server-only";
-import { generateText } from "ai";
-import { model, traced } from "./ai";
+import { openai } from "@ai-sdk/openai";
+import { generateText, transcribe as speechToText } from "ai";
+import { FALLBACK, traced } from "./ai";
 import { updateSession, type Session } from "./store";
 
 /**
@@ -19,7 +20,15 @@ export async function transcribe(s: Session, audio: Uint8Array, mediaType: strin
   const { result, event } = await traced(
     "live", "transcribe",
     { prompt, audioBytes: audio.byteLength, mediaType },
-    () => generateText({ model: model("live"), messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "file", data: audio, mediaType }] }] }),
+    async (model, opts, provider) => {
+      if (provider === "google") {
+        const r = await generateText({ model, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "file", data: audio, mediaType }] }], ...opts });
+        return { text: r.text, usage: r.usage as unknown };
+      }
+      // Backup: OpenAI's speech-to-text model, given the same vocabulary as a prompt.
+      const r = await speechToText({ model: openai.transcription(FALLBACK.transcribe), audio, providerOptions: { openai: { prompt } }, ...opts });
+      return { text: r.text, usage: { seconds: r.durationInSeconds } as unknown };
+    },
     (r) => ({ output: r.text, usage: r.usage }),
   );
   await updateSession(s.id, (x) => void x.trace.push(event));

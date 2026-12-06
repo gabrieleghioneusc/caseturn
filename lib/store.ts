@@ -16,6 +16,8 @@ export type TraceEvent = {
   at: string;
   stage: string;
   model?: string;
+  /** Set when the OpenAI backup served this call because Gemini failed. */
+  fallbackFrom?: { model: string; error: string };
   ms?: number;
   ok: boolean;
   /** What went in: system prompt, prompt or messages. */

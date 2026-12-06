@@ -6,10 +6,12 @@
     "dev": "next dev --port 4330",
     "build": "next build",
     "start": "next start --port 4330",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "eval": "node --conditions=react-server --env-file=.env.local --import tsx scripts/eval.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/openai": "^4.0.130",
     "@supabase/supabase-js": "^2.120.0",
     "ai": "^7.1.1",
     "lucide-react": "^1.88.0",

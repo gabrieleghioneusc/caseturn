@@ -2,7 +2,7 @@ import "server-only";
 import { google } from "@ai-sdk/google";
 import { generateText, Output } from "ai";
 import { caseSchema, type CasePacket } from "./case";
-import { caseCall, model, traced } from "./ai";
+import { caseOptions, traced } from "./ai";
 import { updateSession, type TraceEvent } from "./store";
 import { validateCase } from "./validate";
 import { getRecord, putRecord } from "./records";
@@ -34,8 +34,9 @@ async function research(industry: string): Promise<{ research: Research | null; 
   const { result, event } = await traced(
     "case", "research",
     { prompt },
-    () => generateText({ model: model("case"), tools: { google_search: google.tools.googleSearch({}) }, prompt, ...caseCall(), maxRetries: 0 }),
+    (model, opts) => generateText({ model, tools: { google_search: google.tools.googleSearch({}) }, prompt, ...caseOptions, ...opts, maxRetries: 0 }),
     (r) => ({ output: { text: r.text, sources: r.sources }, usage: r.usage }),
+    { fallback: false }, // the search tool is Google's own
   );
   if (!result) {
     if (/limit|quota/i.test(event.error ?? "")) searchBlockedUntil = Date.now() + 60 * 60_000;
@@ -70,7 +71,7 @@ function prompt(industry: string, r: Research | null) {
 async function write(system: string, userPrompt: string, stage: "generate" | "repair") {
   return traced("case", stage,
     { system, prompt: userPrompt },
-    () => generateText({ model: model("case"), output: Output.object({ schema: caseSchema }), system, prompt: userPrompt, ...caseCall() }),
+    (model, opts) => generateText({ model, output: Output.object({ schema: caseSchema }), system, prompt: userPrompt, ...caseOptions, ...opts }),
     (r) => ({ output: r.output, usage: r.usage }),
   );
 }

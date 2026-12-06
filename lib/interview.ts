@@ -3,7 +3,7 @@ import { generateText, stepCountIs, tool, type ModelMessage } from "ai";
 import { z } from "zod";
 import type { CasePacket, Exhibit } from "./case";
 import { evaluate } from "./expr";
-import { model, traced } from "./ai";
+import { traced } from "./ai";
 import { numbersIn, supported } from "./numbers";
 import { updateSession, type Session, type TraceEvent } from "./store";
 
@@ -124,10 +124,20 @@ export async function runTurn(s: Session, candidateText: string): Promise<TurnRe
   };
 
   const msgs = messages(s.turns, candidateText);
-  const call = (system: string, stage: string) =>
-    traced("live", stage,
+  const call = (system: string, stage: string) => {
+    // If Gemini fails partway (after a tool already ran) and the backup takes over, it starts from the same state.
+    const start = { state: structuredClone(state), shownNow: [...shownNow], hintNow, ended };
+    return traced(
+      "live",
+      stage,
       { system, messages: msgs },
-      () => generateText({ model: model("live"), system, messages: msgs, tools, stopWhen: stepCountIs(5) }),
+      (model, opts) => {
+        Object.assign(state, structuredClone(start.state));
+        shownNow.splice(0, shownNow.length, ...start.shownNow);
+        hintNow = start.hintNow;
+        ended = start.ended;
+        return generateText({ model, system, messages: msgs, tools, stopWhen: stepCountIs(5), ...opts });
+      },
       (r) => ({
         output: r.text,
         tools: r.steps.flatMap((st) =>
@@ -136,6 +146,7 @@ export async function runTurn(s: Session, candidateText: string): Promise<TurnRe
         usage: r.totalUsage,
       }),
     );
+  };
 
   const system = systemPrompt(p, { ...s, ...state });
   let { result, event } = await call(system, "interview");
