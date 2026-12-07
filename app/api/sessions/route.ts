@@ -5,7 +5,7 @@ import { generateForSession } from "@/lib/generate";
 import { createSession } from "@/lib/store";
 
 export async function POST(req: Request) {
-  if (!hasKey()) return NextResponse.json({ error: "Add GOOGLE_GENERATIVE_AI_API_KEY to .env.local." }, { status: 500 });
+  if (!hasKey()) return NextResponse.json({ error: "The model API key is missing." }, { status: 500 });
   const body = await req.json().catch(() => ({}));
   const raw = typeof body.industry === "string" ? body.industry.trim().slice(0, 60) : "";
   const industry = raw || INDUSTRIES[Math.floor(Math.random() * INDUSTRIES.length)];

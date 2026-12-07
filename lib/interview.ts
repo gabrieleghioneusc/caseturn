@@ -13,8 +13,13 @@ import { updateSession, type Session, type TraceEvent } from "./store";
  * on later turns. In "full" mode (the comparison for experiment 1) every exhibit is in its context from the start.
  *
  * After it answers, code checks that every number in the reply comes from the case data it has revealed, the
- * candidate's own words or its calculator. If not, it gets one retry with the problem spelled out.
+ * candidate's own words or its calculator, and that it didn't say it was showing data without calling reveal_exhibit
+ * (the table only appears when the tool runs). If not, it gets one retry with the problem spelled out.
  */
+
+/** "Here's Exhibit 1", "here's what we have on costs", "pulling up the numbers": the reply says it is showing data now.
+ *  ("Let's look at the data we do have. Sales or costs?" is an offer, not a reveal, so it doesn't match.) */
+const SHOWS = /\b(here(?:'s| is| are)|pull(?:ing)? up|i'll show you|showing you)\b[^.?!]*\b(exhibit|data|numbers|table|figures|breakdown|what we have)\b/i;
 
 const table = (e: Exhibit) =>
   `${e.id} · ${e.title} (${e.unit})\n| | ${e.columns.join(" | ")} |\n${e.rows.map((r) => `| ${r.label} | ${r.values.join(" | ")} |`).join("\n")}`;
@@ -38,7 +43,7 @@ ${s.calculations.length ? `Your calculator results so far: ${s.calculations.map(
 
 How you work:
 - The case data above is the only truth. You do not know the solution. Never invent a number, a cost line, a competitor fact or any other data that isn't in an exhibit.
-- When the candidate asks for data an exhibit covers, call reveal_exhibit and give a one-line lead-in ("Here's what we have on costs."). The table appears on their screen, so don't read it out.
+- When the candidate asks for data an exhibit covers, call reveal_exhibit (saying "here it is" without the call shows them nothing) and give a one-line lead-in ("Here's what we have on costs."). The table appears on their screen, so don't read it out, and don't work anything out for them: if they ask for a figure the table doesn't show directly (total revenue, profit), point them to the data and let them do the math.
 - If they ask for something no exhibit covers, say plainly the case doesn't have that data and steer them back.
 - Before you confirm or correct any calculation, call calculate with the numbers from the exhibits. Never do math in your head. If they're wrong, say which number is off and let them redo it.
 - If they claim you said something earlier, check it against the exhibits and the conversation. Correct a false claim politely; never accept a changed fact.
@@ -162,10 +167,12 @@ export async function runTurn(s: Session, candidateText: string): Promise<TurnRe
     const allowed = allowedNumbers(p, state.revealed, s.turns, candidateText, state.calculations.map((c) => c.value), state.hintsUsed);
     return numbersIn(reply).filter((n) => !supported(n, allowed));
   };
+  const missedReveal = () => !shownNow.length && SHOWS.test(reply);
   let unsupported = reply ? check() : [];
-  trace.push({ at: new Date().toISOString(), stage: "check", ok: !!reply && !unsupported.length, output: { reply, unsupported, empty: !reply } });
+  let noReveal = missedReveal();
+  trace.push({ at: new Date().toISOString(), stage: "check", ok: !!reply && !unsupported.length && !noReveal, output: { reply, unsupported, empty: !reply, saysShownButNoReveal: noReveal } });
 
-  if (!reply || unsupported.length) {
+  if (!reply || unsupported.length || noReveal) {
     // The retry is a full redo: undo what the first attempt revealed or used, so a hint isn't spent twice.
     const first = { state: structuredClone(state), shownNow: [...shownNow], hintNow, ended };
     Object.assign(state, { revealed: [...s.revealed], hintsUsed: s.hintsUsed, calculations: [...s.calculations] });
@@ -174,7 +181,9 @@ export async function runTurn(s: Session, candidateText: string): Promise<TurnRe
     ended = false;
     const why = !reply
       ? "Your last attempt produced no spoken reply."
-      : `Your draft reply was: "${reply}". It mentions ${unsupported.join(", ")}, which isn't in any exhibit you've shown, the candidate's words or your calculator results.`;
+      : unsupported.length
+        ? `Your draft reply was: "${reply}". It mentions ${unsupported.join(", ")}, which isn't in any exhibit you've shown, the candidate's words or your calculator results.`
+        : `Your draft reply was: "${reply}". It says you're showing data, but you didn't call reveal_exhibit, so nothing appeared on the candidate's screen. Call reveal_exhibit with the right exhibit id first.`;
     const retry = await call(
       `${system}\n\n${why} Rewrite your reply. If they need data, reveal the exhibit that has it; if the case doesn't contain it, say so; check math with calculate.`,
       "interview-retry",
@@ -183,7 +192,8 @@ export async function runTurn(s: Session, candidateText: string): Promise<TurnRe
     if (retry.result?.text.trim()) {
       reply = retry.result.text.trim();
       unsupported = check();
-      trace.push({ at: new Date().toISOString(), stage: "check", ok: !unsupported.length, output: { reply, unsupported, afterRetry: true } });
+      noReveal = missedReveal();
+      trace.push({ at: new Date().toISOString(), stage: "check", ok: !unsupported.length && !noReveal, output: { reply, unsupported, saysShownButNoReveal: noReveal, afterRetry: true } });
     } else {
       // Retry gave nothing: keep the first attempt (flagged in the trace) with what it revealed.
       Object.assign(state, first.state);

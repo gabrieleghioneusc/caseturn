@@ -8,8 +8,8 @@ import type { TraceEvent } from "./store";
  * Two Gemini models, because Google's free limits are per model: the stronger one writes cases and debriefs (few
  * calls, quality matters), the lighter one runs the live interview and transcription (many calls, speed matters).
  *
- * Backup: when Gemini fails in a way a retry won't fix soon (free-tier limit, outage, timeout) and OPENAI_API_KEY is
- * set, the same call is made once on OpenAI. Normal use stays free; the trace marks every call the backup served.
+ * OpenAI (gpt-5.4-mini) is the main model. When it fails in a way a retry won't fix soon (limit, outage, timeout),
+ * the same call is made once on Gemini. The trace marks every call the backup served.
  */
 export const MODELS = {
   case: process.env.CASETURN_MODEL || "gemini-3.6-flash",
@@ -22,18 +22,22 @@ export const FALLBACK = {
 };
 export type Role = keyof typeof MODELS;
 export type Provider = "google" | "openai";
+/** Which provider goes first. OpenAI is the main model; Gemini is the backup. */
+export const PRIMARY: Provider = "openai";
 
+const keyFor = (p: Provider) => !!(p === "openai" ? process.env.OPENAI_API_KEY : process.env.GOOGLE_GENERATIVE_AI_API_KEY);
 export function hasKey() {
-  return !!process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  return keyFor(PRIMARY);
 }
-const hasFallback = () => !!process.env.OPENAI_API_KEY;
+const modelFor = (p: Provider, role: Role) => (p === "openai" ? { id: FALLBACK[role], model: openai(FALLBACK[role]) } : { id: MODELS[role], model: google(MODELS[role]) });
 
 /** Case writing and debriefs think "low": at the default level a case took 90s+ and a debrief timed out, and the
  *  arithmetic is checked in code anyway. (Ignored by OpenAI.) */
 export const caseOptions = { providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" as const } } } };
 
-/** How long one attempt may take before giving up (and trying the backup). */
-const TIMEOUT: Record<Role, number> = { case: 90_000, live: 30_000 };
+/** How long one attempt may take before giving up and trying the backup. A normal case takes 7-16s; a stuck one once
+ *  held the build for 90s before the backup started. */
+const TIMEOUT: Record<Role, number> = { case: 45_000, live: 20_000 };
 
 /** Options each attempt passes to the AI SDK call: its own timeout, and fewer retries when a backup is waiting. */
 export type CallOptions = { abortSignal: AbortSignal; maxRetries: number };
@@ -55,22 +59,26 @@ export async function traced<T>(
   input: unknown,
   run: (model: LanguageModel, opts: CallOptions, provider: Provider) => Promise<T>,
   describe: (r: T) => Pick<TraceEvent, "output" | "tools" | "usage">,
-  { fallback = true }: { fallback?: boolean } = {},
+  { fallback = true, provider }: { fallback?: boolean; provider?: Provider } = {},
 ): Promise<{ result?: T; event: TraceEvent }> {
   const start = Date.now();
   const at = new Date().toISOString();
-  const backup = fallback && hasFallback();
+  const first = provider ?? PRIMARY;
+  const second: Provider = first === "google" ? "openai" : "google";
+  const backup = fallback && keyFor(second);
+  const a = modelFor(first, role);
   try {
-    const result = await run(google(MODELS[role]), { abortSignal: AbortSignal.timeout(TIMEOUT[role]), maxRetries: backup ? 1 : 2 }, "google");
-    return { result, event: { at, stage, model: MODELS[role], ms: Date.now() - start, ok: true, input, ...describe(result) } };
+    const result = await run(a.model, { abortSignal: AbortSignal.timeout(TIMEOUT[role]), maxRetries: backup ? 1 : 2 }, first);
+    return { result, event: { at, stage, model: a.id, ms: Date.now() - start, ok: true, input, ...describe(result) } };
   } catch (e) {
-    if (!backup || !retryable(e)) return { event: { at, stage, model: MODELS[role], ms: Date.now() - start, ok: false, input, error: errorText(e) } };
+    if (!backup || !retryable(e)) return { event: { at, stage, model: a.id, ms: Date.now() - start, ok: false, input, error: errorText(e) } };
     const primaryError = errorText(e);
+    const b = modelFor(second, role);
     try {
-      const result = await run(openai(FALLBACK[role]), { abortSignal: AbortSignal.timeout(TIMEOUT[role]), maxRetries: 1 }, "openai");
-      return { result, event: { at, stage, model: FALLBACK[role], fallbackFrom: { model: MODELS[role], error: primaryError }, ms: Date.now() - start, ok: true, input, ...describe(result) } };
+      const result = await run(b.model, { abortSignal: AbortSignal.timeout(TIMEOUT[role]), maxRetries: 1 }, second);
+      return { result, event: { at, stage, model: b.id, fallbackFrom: { model: a.id, error: primaryError }, ms: Date.now() - start, ok: true, input, ...describe(result) } };
     } catch (e2) {
-      return { event: { at, stage, model: FALLBACK[role], fallbackFrom: { model: MODELS[role], error: primaryError }, ms: Date.now() - start, ok: false, input, error: errorText(e2) } };
+      return { event: { at, stage, model: b.id, fallbackFrom: { model: a.id, error: primaryError }, ms: Date.now() - start, ok: false, input, error: errorText(e2) } };
     }
   }
 }

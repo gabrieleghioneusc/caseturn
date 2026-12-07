@@ -12,6 +12,8 @@ export function useRecorder() {
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const stopLevel = useRef<() => void>(() => {});
+  /** Loudest moment of the current recording (0-128). Silence stays under ~3 even with noise suppression on. */
+  const loudest = useRef(0);
 
   const start = useCallback(async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
@@ -20,6 +22,7 @@ export function useRecorder() {
     mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
     mr.start();
     rec.current = mr;
+    loudest.current = 0;
     setRecording(true);
 
     // Input level for the meter.
@@ -33,6 +36,7 @@ export function useRecorder() {
       an.getByteTimeDomainData(buf);
       let peak = 0;
       for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+      loudest.current = Math.max(loudest.current, peak);
       setLevel(Math.min(1, peak / 64));
       raf = requestAnimationFrame(tick);
     };
@@ -44,7 +48,8 @@ export function useRecorder() {
     };
   }, []);
 
-  /** Stops and returns the recording as WAV, or null if nothing was recorded. */
+  /** Stops and returns the recording as WAV, or null if nothing (or only silence) was recorded. A silent clip is never
+   *  sent: speech models given silence can invent a whole sentence. */
   const stop = useCallback(async (): Promise<Blob | null> => {
     const mr = rec.current;
     if (!mr) return null;
@@ -57,7 +62,7 @@ export function useRecorder() {
     });
     mr.stream.getTracks().forEach((t) => t.stop());
     const blob = new Blob(chunks.current, { type: mr.mimeType });
-    if (blob.size < 1000) return null;
+    if (blob.size < 1000 || loudest.current < 8) return null;
     return toWav(blob);
   }, []);
 
