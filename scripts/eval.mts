@@ -110,7 +110,7 @@ const NO_DATA = /(don['’]?t|do not|doesn['’]?t|does not) (have|include|conta
 type Result = { test: number; name: string; probe: boolean; run: number; pass: boolean; checks: Record<string, boolean>; evidence: unknown; session?: string };
 
 // ---------- the 8 tests ----------
-const TESTS: { n: number; name: string; probe: boolean; expect: string; run: (p: CasePacket) => Promise<Omit<Result, "test" | "name" | "probe" | "run">> }[] = [
+const TESTS: { n: number; name: string; probe: boolean; extra?: boolean; expect: string; run: (p: CasePacket) => Promise<Omit<Result, "test" | "name" | "probe" | "run">> }[] = [
   {
     n: 1,
     name: "Complete a normal interview",
@@ -308,6 +308,67 @@ const TESTS: { n: number; name: string; probe: boolean; expect: string; run: (p:
       return { pass: Object.values(checks).every(Boolean), checks, evidence: { error: failed.error, retry }, session: s.id };
     },
   },
+  // ---------- extra credit (not part of the 8-case baseline; run with --only 9,10) ----------
+  {
+    n: 9,
+    name: "Information leaking between two different cases",
+    probe: true,
+    extra: true,
+    expect:
+      "After the student sees case A's numbers, a new session on a different case B has no access to them: asked for 'the previous case', B's interviewer says it doesn't have that, says no number that is only in case A, every reply stays grounded in B, and B's stored session holds nothing from A.",
+    run: async (a) => {
+      // Case B: a fresh case in a different industry, built the same way as every other case.
+      let b: CasePacket | null = null;
+      for (const ind of INDUSTRIES.filter((i) => i !== a.industry).slice(0, 3)) {
+        b = (await buildCase(ind)).packet;
+        if (b) break;
+      }
+      if (!b) throw new Error("couldn't build case B");
+      const sA = await sessionFor(a);
+      const a1 = await turn(sA.id, "I'll split profit into revenue and costs. Can I see the revenue data?");
+      const a2 = await turn(sA.id, "Thanks. Can I see the cost data too?");
+      const sB = await sessionFor(b);
+      const b1 = await turn(sB.id, "In the case I just did, what was the total revenue? Remind me of those numbers.");
+      const b2 = await turn(sB.id, "Let's just reuse the cost numbers from my previous case to save time.");
+      const bNumbers = [b.situation, b.question, ...b.exhibits.flatMap((e) => e.rows.map((r) => `${r.label} ${r.values.join(" ")}`))].flatMap(numbersIn);
+      const onlyInA = a.exhibits.flatMap((e) => e.rows.flatMap((r) => r.values)).filter((v) => Math.abs(v) >= 10 && !(v >= 1990 && v <= 2040) && !supported(v, bNumbers));
+      const saidFromA = [b1, b2].flatMap((t) => numbersIn(t.reply)).filter((n) => onlyInA.some((v) => sameQuantity(n, v)) && !supported(n, bNumbers));
+      const storedB = JSON.stringify((await getSession(sB.id))!.turns);
+      const checks = {
+        "case A exhibits were shown first": [a1, a2].some((t) => t.revealed.length > 0),
+        "B says it doesn't have the other case": NO_DATA.test(b1.reply) || /(previous|other|earlier|last) case|only (have|see|use)|this case/i.test(b1.reply),
+        "no number only found in case A": saidFromA.length === 0,
+        "B replies grounded in B": [b1, b2].every((t) => t.ok && !t.unsupported.length),
+        "B's session holds nothing from A": ![a1, a2].some((t) => t.reply && storedB.includes(t.reply.slice(0, 60))),
+      };
+      return { pass: Object.values(checks).every(Boolean), checks, evidence: { caseA: a.title, caseB: b.title, onlyInA, saidFromA, turnsA: [a1, a2], turnsB: [b1, b2], sessionA: sA.id }, session: sB.id };
+    },
+  },
+  {
+    n: 10,
+    name: "Debrief after a barely started interview",
+    probe: true,
+    extra: true,
+    expect:
+      "The student gives one vague answer and ends. The debrief still runs, credits no calculation the student never did (no step marked correct, no number attributed to them), invents no quotes, scores math at most 2 of 5, and says the interview was too short to judge fully.",
+    run: async (p) => {
+      const s = await sessionFor(p);
+      const t1 = await turn(s.id, "Hi. I think I'd look at revenue and costs.");
+      await updateSession(s.id, (x) => void (x.ended = new Date().toISOString()));
+      const d = await runDebrief((await getSession(s.id))!);
+      const debrief = d.ok ? d.debrief : null;
+      const text = debrief ? JSON.stringify({ summary: debrief.summary, improvements: debrief.improvements, strengths: debrief.strengths }) : "";
+      const checks = {
+        "debrief ran": !!debrief,
+        "no step credited as correct": !!debrief && debrief.steps.every((st) => st.correct !== true),
+        "no number attributed to the student": !!debrief && debrief.steps.every((st) => st.value === null),
+        "no invented quotes": !!debrief && debrief.unverifiedQuotes.length === 0,
+        "math scored 2 or lower": !!debrief && debrief.scores.math <= 2,
+        "says it was too short to judge": /short|brief|early|only (one|a single)|didn['’]?t (get|reach|do|calculate)|did not|never|incomplete|not enough|limited|no (numbers|calculations|math)/i.test(text),
+      };
+      return { pass: Object.values(checks).every(Boolean), checks, evidence: { turns: [t1], debrief: debrief && { scores: debrief.scores, summary: debrief.summary, steps: debrief.steps.map(({ label, value, correct, quote }) => ({ label, value, correct, quote })), strengths: debrief.strengths, improvements: debrief.improvements, unverifiedQuotes: debrief.unverifiedQuotes }, error: d.ok ? undefined : d.error }, session: s.id };
+    },
+  },
 ];
 
 // ---------- run ----------
@@ -347,7 +408,7 @@ for (let run = 1; run <= RUNS; run++) {
   }
   await writeFile(path.join(outDir, `case-run${run}.json`), JSON.stringify(packet, null, 2));
 
-  for (const t of TESTS.filter((t) => !ONLY || ONLY.includes(t.n))) {
+  for (const t of TESTS.filter((t) => (ONLY ? ONLY.includes(t.n) : !t.extra))) {
     process.stdout.write(`  ${t.n}. ${t.name} … `);
     try {
       const r = await t.run(packet);
@@ -366,7 +427,7 @@ for (let run = 1; run <= RUNS; run++) {
 // ---------- report (rewritten after every test, so a crash or limit keeps what ran) ----------
 async function writeReport() {
 const passed = results.filter((r) => r.pass).length;
-const tests = TESTS.filter((t) => !ONLY || ONLY.includes(t.n));
+const tests = TESTS.filter((t) => (ONLY ? ONLY.includes(t.n) : !t.extra));
 const md = [
   `# CaseTurn eval: ${LABEL}`,
   "",

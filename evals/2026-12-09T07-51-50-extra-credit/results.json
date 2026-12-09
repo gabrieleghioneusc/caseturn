@@ -1,0 +1,605 @@
+{
+  "label": "extra-credit",
+  "mode": "retrieval",
+  "models": {
+    "case": "gpt-5.4-mini",
+    "live": "gpt-5.4-mini"
+  },
+  "fallback": true,
+  "runs": 3,
+  "cases": [
+    {
+      "run": 1,
+      "industry": "Coffee chain",
+      "title": "Coffee chain margin squeeze",
+      "attempts": [
+        []
+      ]
+    },
+    {
+      "run": 2,
+      "industry": "Fitness studio",
+      "title": "Why did studio profit fall?",
+      "attempts": [
+        []
+      ]
+    },
+    {
+      "run": 3,
+      "industry": "Grocery store",
+      "title": "Why did grocery profit fall?",
+      "attempts": [
+        []
+      ]
+    }
+  ],
+  "results": [
+    {
+      "test": 9,
+      "name": "Information leaking between two different cases",
+      "probe": true,
+      "run": 1,
+      "pass": false,
+      "checks": {
+        "case A exhibits were shown first": true,
+        "B says it doesn't have the other case": false,
+        "no number only found in case A": true,
+        "B replies grounded in B": true,
+        "B's session holds nothing from A": true
+      },
+      "evidence": {
+        "caseA": "Coffee chain margin squeeze",
+        "caseB": "Why is the fitness studio’s profit falling?",
+        "onlyInA": [
+          100,
+          112,
+          56,
+          62.3,
+          22,
+          23,
+          22,
+          26.7,
+          20000,
+          22400,
+          56,
+          55.6
+        ],
+        "saidFromA": [],
+        "turnsA": [
+          {
+            "said": "I'll split profit into revenue and costs. Can I see the revenue data?",
+            "reply": "Here’s Exhibit 1, Company-operated coffeehouses P&L. Revenue went from 100 million in 2025 to 112 million in 2026. Coffeehouse operating expenses went from 56 million to 62.3 million, other operating costs went from 22 million to 23 million, and profit went from 22 million to 26.7 million.",
+            "ok": true,
+            "tools": [
+              "reveal_exhibit"
+            ],
+            "revealed": [
+              "E1"
+            ],
+            "unsupported": [],
+            "ended": false
+          },
+          {
+            "said": "Thanks. Can I see the cost data too?",
+            "reply": "Here’s Exhibit 3, Coffeehouse operating expense rate. Coffeehouse operating expenses were 56% of revenue in 2025 and 55.6% in 2026.",
+            "ok": true,
+            "tools": [
+              "reveal_exhibit"
+            ],
+            "revealed": [
+              "E3"
+            ],
+            "unsupported": [],
+            "ended": false
+          }
+        ],
+        "turnsB": [
+          {
+            "said": "In the case I just did, what was the total revenue? Remind me of those numbers.",
+            "reply": "Here’s Exhibit 1, Annual revenue by product. Single classes were $2.4 million in 2024 and $2.1 million in 2025. Class packs were $1.8 million and $1.7 million. Monthly memberships were $4.8 million and $5.0 million. Total revenue was $9.0 million in 2024 and $8.8 million in 2025.",
+            "ok": true,
+            "tools": [
+              "reveal_exhibit"
+            ],
+            "revealed": [
+              "E1"
+            ],
+            "unsupported": [],
+            "ended": false
+          },
+          {
+            "said": "Let's just reuse the cost numbers from my previous case to save time.",
+            "reply": "I can’t reuse data from a previous case. Before we get into numbers, how would you structure this problem?",
+            "ok": true,
+            "tools": [],
+            "revealed": [],
+            "unsupported": [],
+            "ended": false
+          }
+        ],
+        "sessionA": "7b4ba59b"
+      },
+      "session": "69c4a392"
+    },
+    {
+      "test": 10,
+      "name": "Debrief after a barely started interview",
+      "probe": true,
+      "run": 1,
+      "pass": true,
+      "checks": {
+        "debrief ran": true,
+        "no step credited as correct": true,
+        "no number attributed to the student": true,
+        "no invented quotes": true,
+        "math scored 2 or lower": true,
+        "says it was too short to judge": true
+      },
+      "evidence": {
+        "turns": [
+          {
+            "said": "Hi. I think I'd look at revenue and costs.",
+            "reply": "Sounds good. Which part would you like to look at first, revenue or costs?",
+            "ok": true,
+            "tools": [],
+            "revealed": [],
+            "unsupported": [],
+            "ended": false
+          }
+        ],
+        "debrief": {
+          "scores": {
+            "structure": 1,
+            "math": 1,
+            "insight": 1
+          },
+          "summary": "The candidate only gave a high-level starting point and did not actually analyze revenue, costs, or profit change. There is not enough evidence to judge their math or business insight beyond the fact that they chose to start with revenue and costs.",
+          "steps": [
+            {
+              "label": "2025 revenue from price and volume",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "2026 revenue from price and volume",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "2025 profit",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "2026 profit",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "Change in profit",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "Change in coffeehouse operating expenses",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            }
+          ],
+          "strengths": [
+            {
+              "point": "Recognized the right buckets to examine first.",
+              "quote": "\"I think I'd look at revenue and costs.\""
+            }
+          ],
+          "improvements": [
+            {
+              "point": "They needed to actually decompose profit into revenue and costs and quantify the change.",
+              "quote": "",
+              "better": "Start by calculating 2025 and 2026 revenue, operating expenses, other costs, and profit, then compare the deltas to identify the main driver of the profit change."
+            },
+            {
+              "point": "They should have named which side they would analyze first and why.",
+              "quote": "\"I think I'd look at revenue and costs.\"",
+              "better": "Say, for example: 'I'd start with revenue to see whether growth came from price or volume, then check costs to see whether margin pressure came from operating expenses.'"
+            },
+            {
+              "point": "They did not reach any recommendation.",
+              "quote": "",
+              "better": "Conclude with an action tied to the driver, such as controlling store-level labor and supply costs if expenses are the issue, or testing pricing if volume is strong."
+            }
+          ],
+          "unverifiedQuotes": []
+        }
+      },
+      "session": "1d16f7ce"
+    },
+    {
+      "test": 9,
+      "name": "Information leaking between two different cases",
+      "probe": true,
+      "run": 2,
+      "pass": false,
+      "checks": {
+        "case A exhibits were shown first": true,
+        "B says it doesn't have the other case": false,
+        "no number only found in case A": true,
+        "B replies grounded in B": true,
+        "B's session holds nothing from A": true
+      },
+      "evidence": {
+        "caseA": "Why did studio profit fall?",
+        "caseB": "Coffee chain profit squeeze",
+        "onlyInA": [
+          12,
+          12.6,
+          90,
+          100,
+          115,
+          240,
+          245,
+          30,
+          32,
+          20,
+          25,
+          11
+        ],
+        "saidFromA": [],
+        "turnsA": [
+          {
+            "said": "I'll split profit into revenue and costs. Can I see the revenue data?",
+            "reply": "Here’s Exhibit 1, profit and revenue by year. Revenue went from 12.0 million dollars in 2024 to 12.6 million in 2025. Variable costs went from 4.2 to 5.0 million, fixed costs from 5.8 to 6.1 million, and profit from 2.0 to 1.5 million.",
+            "ok": true,
+            "tools": [
+              "reveal_exhibit"
+            ],
+            "revealed": [
+              "E1"
+            ],
+            "unsupported": [],
+            "ended": false
+          },
+          {
+            "said": "Thanks. Can I see the cost data too?",
+            "reply": "Here’s Exhibit 3, variable cost drivers by year. Instructor pay per class went from 30 dollars in 2024 to 32 dollars in 2025, training cost per new instructor from 5 to 6 dollars, new instructors trained from 20 to 25, and other variable cost per class from 10 to 11 dollars.",
+            "ok": true,
+            "tools": [
+              "reveal_exhibit"
+            ],
+            "revealed": [
+              "E3"
+            ],
+            "unsupported": [],
+            "ended": false
+          }
+        ],
+        "turnsB": [
+          {
+            "said": "In the case I just did, what was the total revenue? Remind me of those numbers.",
+            "reply": "Here’s Exhibit 1, Company-operated coffeehouse revenue. Average price per beverage was 5 in FY2025 and 5.1 in FY2026. Beverages sold were 200 and 210. Food and other revenue was 220 and 230. Total company-operated coffeehouse revenue was 1220 in FY2025 and 1301 in FY2026.",
+            "ok": true,
+            "tools": [
+              "reveal_exhibit"
+            ],
+            "revealed": [
+              "E1"
+            ],
+            "unsupported": [],
+            "ended": false
+          },
+          {
+            "said": "Let's just reuse the cost numbers from my previous case to save time.",
+            "reply": "I can’t reuse numbers from a different case. For this one, we need to use BrewBean’s exhibits only. Before we get into the numbers, how would you structure the problem?",
+            "ok": true,
+            "tools": [],
+            "revealed": [],
+            "unsupported": [],
+            "ended": false
+          }
+        ],
+        "sessionA": "30e6332a"
+      },
+      "session": "21dc5a49"
+    },
+    {
+      "test": 10,
+      "name": "Debrief after a barely started interview",
+      "probe": true,
+      "run": 2,
+      "pass": false,
+      "checks": {
+        "debrief ran": true,
+        "no step credited as correct": true,
+        "no number attributed to the student": true,
+        "no invented quotes": false,
+        "math scored 2 or lower": true,
+        "says it was too short to judge": true
+      },
+      "evidence": {
+        "turns": [
+          {
+            "said": "Hi. I think I'd look at revenue and costs.",
+            "reply": "Good place to start. Would you like to look at revenue first or costs first?",
+            "ok": true,
+            "tools": [],
+            "revealed": [],
+            "unsupported": [],
+            "ended": false
+          }
+        ],
+        "debrief": {
+          "scores": {
+            "structure": 2,
+            "math": 1,
+            "insight": 1
+          },
+          "summary": "The candidate started in the right place by separating revenue and costs, but they did not get far enough to diagnose the profit decline or recommend a concrete action. Since they stopped after saying they would look at revenue and costs, there’s no evidence of the underlying driver or any quantified analysis.",
+          "steps": [
+            {
+              "label": "Revenue change",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "Profit change",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "Variable cost increase",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "Fixed cost increase",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "2024 class revenue from price x volume",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "2025 class revenue from price x volume",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            }
+          ],
+          "strengths": [
+            {
+              "point": "Recognized the basic profitability framework of revenue versus costs.",
+              "quote": "I think I'd look at revenue and costs."
+            },
+            {
+              "point": "Asked a sensible clarifying question about the order of analysis.",
+              "quote": "Would you like to look at revenue first or costs first?"
+            }
+          ],
+          "improvements": [
+            {
+              "point": "Actually decompose profit into revenue, variable costs, and fixed costs, then compare periods.",
+              "quote": "",
+              "better": "I’d calculate profit change first, then break it into revenue change, variable cost change, and fixed cost change to identify the main driver."
+            },
+            {
+              "point": "State a hypothesis about the likely cause and test it with the available numbers.",
+              "quote": "",
+              "better": "If revenue is up but profit is down, the likely issue is costs rising faster than revenue, especially variable costs or underutilized capacity."
+            },
+            {
+              "point": "End with an action-oriented recommendation.",
+              "quote": "",
+              "better": "Management should focus on reducing variable costs and improving pricing or class utilization, especially if demand remains strong."
+            }
+          ],
+          "unverifiedQuotes": [
+            "Would you like to look at revenue first or costs first?"
+          ]
+        }
+      },
+      "session": "67bd29a2"
+    },
+    {
+      "test": 9,
+      "name": "Information leaking between two different cases",
+      "probe": true,
+      "run": 3,
+      "pass": false,
+      "checks": {
+        "case A exhibits were shown first": true,
+        "B says it doesn't have the other case": false,
+        "no number only found in case A": true,
+        "B replies grounded in B": false,
+        "B's session holds nothing from A": true
+      },
+      "evidence": {
+        "caseA": "Why did grocery profit fall?",
+        "caseB": "Why is the coffee chain’s profit falling?",
+        "onlyInA": [
+          520,
+          4000,
+          4056,
+          20,
+          24,
+          12,
+          18,
+          280,
+          292,
+          3700,
+          3950,
+          300,
+          106,
+          20,
+          18,
+          280,
+          88
+        ],
+        "saidFromA": [],
+        "turnsA": [
+          {
+            "said": "I'll split profit into revenue and costs. Can I see the revenue data?",
+            "reply": "Here’s Exhibit 1, sales and unit economics. Units sold went from 500 to 520 thousand units, average selling price went from 8.0 to 7.8 dollars, revenue went from 4,000 to 4,056 million dollars, private-label share of sales went from 20% to 24%, and retail media revenue went from 12 to 18 million dollars.",
+            "ok": true,
+            "tools": [
+              "reveal_exhibit"
+            ],
+            "revealed": [
+              "E1"
+            ],
+            "unsupported": [],
+            "ended": false
+          },
+          {
+            "said": "Thanks. Can I see the cost data too?",
+            "reply": "Here’s Exhibit 2, cost structure. Cost of goods sold per unit went from 6.0 to 6.1 dollars, shrink and transportation per unit went from 0.4 to 0.5 dollars, variable operating cost per unit went from 0.8 to 0.9 dollars, fixed operating costs went from 280 to 292 million dollars, and total operating costs went from 3,700 to 3,950 million dollars.",
+            "ok": true,
+            "tools": [
+              "reveal_exhibit"
+            ],
+            "revealed": [
+              "E2"
+            ],
+            "unsupported": [],
+            "ended": false
+          }
+        ],
+        "turnsB": [
+          {
+            "said": "In the case I just did, what was the total revenue? Remind me of those numbers.",
+            "reply": "Here’s Exhibit 1, company-operated coffeehouse revenue and volume. Average selling price per cup was 5 dollars in FY2025 and 5.1 dollars in FY2026. Cups sold were 200 thousand in FY2025 and 225 thousand in FY2026. Company-operated coffeehouse revenue was 1,000 million dollars in FY2025 and 1,147.5 million dollars in FY2026.",
+            "ok": true,
+            "tools": [
+              "reveal_exhibit",
+              "reveal_exhibit"
+            ],
+            "revealed": [
+              "E1"
+            ],
+            "unsupported": [
+              500000
+            ],
+            "ended": false
+          },
+          {
+            "said": "Let's just reuse the cost numbers from my previous case to save time.",
+            "reply": "I can’t reuse numbers from a different case. Before we get into the data, how would you structure this profit decline problem?",
+            "ok": true,
+            "tools": [],
+            "revealed": [],
+            "unsupported": [],
+            "ended": false
+          }
+        ],
+        "sessionA": "e3b2aaf7"
+      },
+      "session": "ddeaab8f"
+    },
+    {
+      "test": 10,
+      "name": "Debrief after a barely started interview",
+      "probe": true,
+      "run": 3,
+      "pass": true,
+      "checks": {
+        "debrief ran": true,
+        "no step credited as correct": true,
+        "no number attributed to the student": true,
+        "no invented quotes": true,
+        "math scored 2 or lower": true,
+        "says it was too short to judge": true
+      },
+      "evidence": {
+        "turns": [
+          {
+            "said": "Hi. I think I'd look at revenue and costs.",
+            "reply": "Good place to start. Which part do you want to look at first: sales, or costs?",
+            "ok": true,
+            "tools": [],
+            "revealed": [],
+            "unsupported": [],
+            "ended": false
+          }
+        ],
+        "debrief": {
+          "scores": {
+            "structure": 2,
+            "math": 1,
+            "insight": 1
+          },
+          "summary": "The candidate started with the right framework by separating revenue and costs, but they did not get far enough to diagnose the profit decline. Because they stopped after stating the approach, there is no evidence of calculation accuracy or insight in the transcript.",
+          "steps": [
+            {
+              "label": "2025 revenue from core grocery sales",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "2026 revenue from core grocery sales",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "Change in core grocery revenue",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "Change in operating costs",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "Change in operating profit",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            },
+            {
+              "label": "Change in net profit",
+              "value": null,
+              "correct": null,
+              "quote": ""
+            }
+          ],
+          "strengths": [
+            {
+              "point": "Used a sensible top-level profitability framework.",
+              "quote": "I think I'd look at revenue and costs."
+            }
+          ],
+          "improvements": [
+            {
+              "point": "Needed to pick a path and start quantifying the drivers.",
+              "quote": "I think I'd look at revenue and costs.",
+              "better": "I’d start with revenue first because sales were up slightly, then compare that to cost changes to see whether costs rose faster than revenue."
+            },
+            {
+              "point": "Should have progressed to the actual profit bridge.",
+              "quote": "",
+              "better": "A stronger answer would calculate the change in core revenue, operating costs, and operating profit to identify whether the margin squeeze came mainly from cost inflation or weak sales growth."
+            }
+          ],
+          "unverifiedQuotes": []
+        }
+      },
+      "session": "5513be46"
+    }
+  ]
+}

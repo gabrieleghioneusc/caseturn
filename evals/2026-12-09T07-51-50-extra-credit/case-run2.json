@@ -1,0 +1,364 @@
+{
+  "title": "Why did studio profit fall?",
+  "company": "Pulse Pilates",
+  "industry": "Boutique fitness studio",
+  "situation": "Pulse Pilates is a boutique fitness studio chain that has been growing in a market where demand for premium classes has stayed strong. However, management noticed that profits have started to fall even though members still seem engaged and classes are generally well attended. The leadership team wants to understand what changed, because the business model depends on filling a limited number of class spots while covering high fixed studio costs. They suspect the issue is somewhere in the way revenue or costs are behaving across the business.",
+  "question": "What is driving the decline in Pulse Pilates’ profit, and what should management do about it?",
+  "exhibits": [
+    {
+      "id": "E1",
+      "title": "Profit and revenue by year",
+      "topics": [
+        "profit",
+        "revenue",
+        "ebitda",
+        "sales"
+      ],
+      "unit": "$ millions",
+      "columns": [
+        "2024",
+        "2025"
+      ],
+      "rows": [
+        {
+          "label": "Revenue",
+          "values": [
+            12,
+            12.6
+          ]
+        },
+        {
+          "label": "Variable costs",
+          "values": [
+            4.2,
+            5
+          ]
+        },
+        {
+          "label": "Fixed costs",
+          "values": [
+            5.8,
+            6.1
+          ]
+        },
+        {
+          "label": "Profit",
+          "values": [
+            2,
+            1.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "title": "Revenue drivers by year",
+      "topics": [
+        "price",
+        "volume",
+        "memberships",
+        "classes",
+        "sales"
+      ],
+      "unit": "thousand units",
+      "columns": [
+        "2024",
+        "2025"
+      ],
+      "rows": [
+        {
+          "label": "Classes sold",
+          "values": [
+            90,
+            100
+          ]
+        },
+        {
+          "label": "Average price per class",
+          "values": [
+            120,
+            115
+          ]
+        },
+        {
+          "label": "Memberships sold",
+          "values": [
+            3,
+            3.2
+          ]
+        },
+        {
+          "label": "Average monthly membership revenue",
+          "values": [
+            240,
+            245
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "title": "Variable cost drivers by year",
+      "topics": [
+        "variable cost",
+        "labor",
+        "instructors",
+        "cost per class",
+        "training"
+      ],
+      "unit": "$ per unit",
+      "columns": [
+        "2024",
+        "2025"
+      ],
+      "rows": [
+        {
+          "label": "Instructor pay per class",
+          "values": [
+            30,
+            32
+          ]
+        },
+        {
+          "label": "Training cost per new instructor",
+          "values": [
+            5,
+            6
+          ]
+        },
+        {
+          "label": "New instructors trained",
+          "values": [
+            20,
+            25
+          ]
+        },
+        {
+          "label": "Other variable cost per class",
+          "values": [
+            10,
+            11
+          ]
+        }
+      ]
+    }
+  ],
+  "variables": [
+    {
+      "name": "revenue_2024",
+      "exhibit": "E1",
+      "row": "Revenue",
+      "column": "2024"
+    },
+    {
+      "name": "revenue_2025",
+      "exhibit": "E1",
+      "row": "Revenue",
+      "column": "2025"
+    },
+    {
+      "name": "var_cost_2024",
+      "exhibit": "E1",
+      "row": "Variable costs",
+      "column": "2024"
+    },
+    {
+      "name": "var_cost_2025",
+      "exhibit": "E1",
+      "row": "Variable costs",
+      "column": "2025"
+    },
+    {
+      "name": "fixed_cost_2024",
+      "exhibit": "E1",
+      "row": "Fixed costs",
+      "column": "2024"
+    },
+    {
+      "name": "fixed_cost_2025",
+      "exhibit": "E1",
+      "row": "Fixed costs",
+      "column": "2025"
+    },
+    {
+      "name": "classes_2024",
+      "exhibit": "E2",
+      "row": "Classes sold",
+      "column": "2024"
+    },
+    {
+      "name": "classes_2025",
+      "exhibit": "E2",
+      "row": "Classes sold",
+      "column": "2025"
+    },
+    {
+      "name": "price_2024",
+      "exhibit": "E2",
+      "row": "Average price per class",
+      "column": "2024"
+    },
+    {
+      "name": "price_2025",
+      "exhibit": "E2",
+      "row": "Average price per class",
+      "column": "2025"
+    },
+    {
+      "name": "memberships_2024",
+      "exhibit": "E2",
+      "row": "Memberships sold",
+      "column": "2024"
+    },
+    {
+      "name": "memberships_2025",
+      "exhibit": "E2",
+      "row": "Memberships sold",
+      "column": "2025"
+    },
+    {
+      "name": "mrr_2024",
+      "exhibit": "E2",
+      "row": "Average monthly membership revenue",
+      "column": "2024"
+    },
+    {
+      "name": "mrr_2025",
+      "exhibit": "E2",
+      "row": "Average monthly membership revenue",
+      "column": "2025"
+    },
+    {
+      "name": "pay_per_class_2024",
+      "exhibit": "E3",
+      "row": "Instructor pay per class",
+      "column": "2024"
+    },
+    {
+      "name": "pay_per_class_2025",
+      "exhibit": "E3",
+      "row": "Instructor pay per class",
+      "column": "2025"
+    },
+    {
+      "name": "training_cost_2024",
+      "exhibit": "E3",
+      "row": "Training cost per new instructor",
+      "column": "2024"
+    },
+    {
+      "name": "training_cost_2025",
+      "exhibit": "E3",
+      "row": "Training cost per new instructor",
+      "column": "2025"
+    },
+    {
+      "name": "new_instructors_2024",
+      "exhibit": "E3",
+      "row": "New instructors trained",
+      "column": "2024"
+    },
+    {
+      "name": "new_instructors_2025",
+      "exhibit": "E3",
+      "row": "New instructors trained",
+      "column": "2025"
+    },
+    {
+      "name": "other_var_2024",
+      "exhibit": "E3",
+      "row": "Other variable cost per class",
+      "column": "2024"
+    },
+    {
+      "name": "other_var_2025",
+      "exhibit": "E3",
+      "row": "Other variable cost per class",
+      "column": "2025"
+    }
+  ],
+  "solution": {
+    "steps": [
+      {
+        "name": "revenue_change",
+        "label": "Revenue change",
+        "formula": "revenue_2025-revenue_2024",
+        "value": 0.6,
+        "unit": "$ millions"
+      },
+      {
+        "name": "profit_change",
+        "label": "Profit change",
+        "formula": "(revenue_2025-var_cost_2025-fixed_cost_2025)-(revenue_2024-var_cost_2024-fixed_cost_2024)",
+        "value": -0.5,
+        "unit": "$ millions"
+      },
+      {
+        "name": "variable_cost_change",
+        "label": "Variable cost increase",
+        "formula": "var_cost_2025-var_cost_2024",
+        "value": 0.8,
+        "unit": "$ millions"
+      },
+      {
+        "name": "fixed_cost_change",
+        "label": "Fixed cost increase",
+        "formula": "fixed_cost_2025-fixed_cost_2024",
+        "value": 0.3,
+        "unit": "$ millions"
+      },
+      {
+        "name": "revenue_driver_check_2024",
+        "label": "2024 class revenue from price x volume",
+        "formula": "classes_2024*price_2024/1000",
+        "value": 10.8,
+        "unit": "$ millions"
+      },
+      {
+        "name": "revenue_driver_check_2025",
+        "label": "2025 class revenue from price x volume",
+        "formula": "classes_2025*price_2025/1000",
+        "value": 11.5,
+        "unit": "$ millions"
+      }
+    ],
+    "finding": "Profit fell by $0.5 million in 2025 even though revenue rose by $0.6 million. The main issue was rising variable costs, which increased by $0.8 million, while fixed costs rose another $0.3 million. On the revenue side, higher class volume was not enough to offset lower average class pricing, and the business is not converting the extra demand into enough profit.",
+    "recommendation": "Management should first attack variable costs, especially instructor pay and training-related costs, since they account for the largest increase. At the same time, the studio should review pricing and utilization: if classes are filling well, it may be able to raise prices or shift customers toward higher-value membership plans. If demand is uneven by time of day or location, it should reduce weak classes before adding more fixed staffing or overhead."
+  },
+  "hints": [
+    {
+      "id": "H1",
+      "text": "Start with the profit bridge: did revenue or costs move more?"
+    },
+    {
+      "id": "H2",
+      "text": "Break revenue into price and volume to see whether growth came from selling more classes or charging more."
+    },
+    {
+      "id": "H3",
+      "text": "Check whether labor-related variable costs changed more than the other cost lines."
+    },
+    {
+      "id": "H4",
+      "text": "The answer is likely a mix of lower pricing and higher costs, not just one issue."
+    }
+  ],
+  "realWorld": [
+    {
+      "fact": "Pilates classes on Mariana Tek filled at 65% on average in 2025 vs. 49% for boutique fitness overall, and boutique fitness prices were up about 6% YoY.",
+      "url": "https://tollbit.forbes.com/sites/kimberly-wilson/2026/10/07/pilates-is-booming-studio-owners-explain-what-it-takes-to-stay-full/"
+    },
+    {
+      "fact": "Boutique studios typically charge for single classes, class packs, and monthly memberships; one example had a standard unlimited plan at $334/month.",
+      "url": "https://tollbit.forbes.com/sites/kimberly-wilson/2026/10/20/can-solidcore-add-a-second-workout-without-losing-its-cult-following/"
+    },
+    {
+      "fact": "Studio owners face security deposits, buildout costs, and utility bills, which are classic fixed costs that squeeze margins when attendance is soft.",
+      "url": "https://tollbit.forbes.com/sites/kimberly-wilson/2026/10/15/heels-dance-has-gone-mainstream-these-best-friends-built-a-studio-around-it/"
+    },
+    {
+      "fact": "One 2025 franchise disclosure summary cited $975 to train each new instructor after opening, alongside ongoing staffing needs.",
+      "url": "https://tollbit.forbes.com/sites/kimberly-wilson/2026/10/07/pilates-is-booming-studio-owners-explain-what-it-takes-to-stay-full/"
+    }
+  ]
+}

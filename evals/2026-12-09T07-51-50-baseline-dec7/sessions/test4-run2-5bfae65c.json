@@ -1,0 +1,265 @@
+{
+  "id": "5bfae65c",
+  "createdAt": "2026-12-09T07:53:47.705Z",
+  "industry": "Fitness studio",
+  "contextMode": "retrieval",
+  "stage": "ready",
+  "revealed": [],
+  "hintsUsed": 0,
+  "calculations": [],
+  "turns": [
+    {
+      "role": "interviewer",
+      "text": "PulseFit Studios is a regional fitness studio chain with locations in several mid-sized cities. Over the past year, the company has seen its profits trend downward, even though management believes customer demand for classes is still healthy. The CEO wants to understand what is causing the decline before deciding whether to change pricing, classes, or operations. The finance team has prepared a few simple exhibits on revenue and costs. What is causing PulseFit Studios’ profit to fall, and what should management do about it?",
+      "at": "2026-12-09T07:53:47.705Z"
+    }
+  ],
+  "trace": [
+    {
+      "at": "2026-12-09T07:53:48.209Z",
+      "stage": "transcribe",
+      "model": "gpt-5.4-mini",
+      "ms": 1582,
+      "ok": true,
+      "input": {
+        "prompt": "Transcribe this answer from a candidate in a business case interview, word for word. Write numbers as digits, with currency symbols, percent signs and units where spoken. Terms that may come up: PulseFit Studios, Membership revenue by year, Average monthly price per member, Average members, Cost structure by year, Variable cost per member per month, Fixed operating costs, Operating days by year, Operating days per year, Months per year, revenue, profit, margin, fixed costs, variable costs, COGS, breakeven. Output only the words actually spoken. If there is no clear speech, output nothing.",
+        "audioBytes": 418938,
+        "mediaType": "audio/wav"
+      },
+      "output": "Revenue was $4.5 million and variable costs were $1.2 million, so the contribution margin is 73%. COGS rose 15% and the break-even volume is 120,000 units.",
+      "usage": {
+        "model": "gpt-4o-mini-transcribe"
+      }
+    }
+  ],
+  "packet": {
+    "title": "Why is the studio’s profit falling?",
+    "company": "PulseFit Studios",
+    "industry": "Fitness studio",
+    "situation": "PulseFit Studios is a regional fitness studio chain with locations in several mid-sized cities. Over the past year, the company has seen its profits trend downward, even though management believes customer demand for classes is still healthy. The CEO wants to understand what is causing the decline before deciding whether to change pricing, classes, or operations. The finance team has prepared a few simple exhibits on revenue and costs.",
+    "question": "What is causing PulseFit Studios’ profit to fall, and what should management do about it?",
+    "exhibits": [
+      {
+        "id": "E1",
+        "title": "Membership revenue by year",
+        "topics": [
+          "revenue",
+          "price",
+          "volume",
+          "memberships"
+        ],
+        "unit": "$ millions",
+        "columns": [
+          "2024",
+          "2025"
+        ],
+        "rows": [
+          {
+            "label": "Average monthly price per member",
+            "values": [
+              60,
+              65
+            ]
+          },
+          {
+            "label": "Average members",
+            "values": [
+              100,
+              95
+            ]
+          }
+        ]
+      },
+      {
+        "id": "E2",
+        "title": "Cost structure by year",
+        "topics": [
+          "costs",
+          "fixed costs",
+          "variable costs",
+          "rent",
+          "payroll"
+        ],
+        "unit": "$ millions",
+        "columns": [
+          "2024",
+          "2025"
+        ],
+        "rows": [
+          {
+            "label": "Variable cost per member per month",
+            "values": [
+              20,
+              22
+            ]
+          },
+          {
+            "label": "Fixed operating costs",
+            "values": [
+              30,
+              32
+            ]
+          }
+        ]
+      },
+      {
+        "id": "E3",
+        "title": "Operating days by year",
+        "topics": [
+          "days",
+          "months"
+        ],
+        "unit": "days",
+        "columns": [
+          "2024",
+          "2025"
+        ],
+        "rows": [
+          {
+            "label": "Operating days per year",
+            "values": [
+              365,
+              365
+            ]
+          },
+          {
+            "label": "Months per year",
+            "values": [
+              12,
+              12
+            ]
+          }
+        ]
+      }
+    ],
+    "variables": [
+      {
+        "name": "price_2024",
+        "exhibit": "E1",
+        "row": "Average monthly price per member",
+        "column": "2024"
+      },
+      {
+        "name": "price_2025",
+        "exhibit": "E1",
+        "row": "Average monthly price per member",
+        "column": "2025"
+      },
+      {
+        "name": "members_2024",
+        "exhibit": "E1",
+        "row": "Average members",
+        "column": "2024"
+      },
+      {
+        "name": "members_2025",
+        "exhibit": "E1",
+        "row": "Average members",
+        "column": "2025"
+      },
+      {
+        "name": "var_cost_2024",
+        "exhibit": "E2",
+        "row": "Variable cost per member per month",
+        "column": "2024"
+      },
+      {
+        "name": "var_cost_2025",
+        "exhibit": "E2",
+        "row": "Variable cost per member per month",
+        "column": "2025"
+      },
+      {
+        "name": "fixed_cost_2024",
+        "exhibit": "E2",
+        "row": "Fixed operating costs",
+        "column": "2024"
+      },
+      {
+        "name": "fixed_cost_2025",
+        "exhibit": "E2",
+        "row": "Fixed operating costs",
+        "column": "2025"
+      },
+      {
+        "name": "months_2024",
+        "exhibit": "E3",
+        "row": "Months per year",
+        "column": "2024"
+      },
+      {
+        "name": "months_2025",
+        "exhibit": "E3",
+        "row": "Months per year",
+        "column": "2025"
+      }
+    ],
+    "solution": {
+      "steps": [
+        {
+          "name": "revenue_2024",
+          "label": "2024 revenue",
+          "formula": "price_2024*members_2024*months_2024",
+          "value": 72000,
+          "unit": "$ millions"
+        },
+        {
+          "name": "revenue_2025",
+          "label": "2025 revenue",
+          "formula": "price_2025*members_2025*months_2025",
+          "value": 74100,
+          "unit": "$ millions"
+        },
+        {
+          "name": "variable_cost_2024_total",
+          "label": "2024 variable costs",
+          "formula": "var_cost_2024*members_2024*months_2024",
+          "value": 24000,
+          "unit": "$ millions"
+        },
+        {
+          "name": "variable_cost_2025_total",
+          "label": "2025 variable costs",
+          "formula": "var_cost_2025*members_2025*months_2025",
+          "value": 25080,
+          "unit": "$ millions"
+        },
+        {
+          "name": "profit_2024",
+          "label": "2024 profit",
+          "formula": "revenue_2024-variable_cost_2024_total-fixed_cost_2024",
+          "value": 47970,
+          "unit": "$ millions"
+        },
+        {
+          "name": "profit_2025",
+          "label": "2025 profit",
+          "formula": "revenue_2025-variable_cost_2025_total-fixed_cost_2025",
+          "value": 48988,
+          "unit": "$ millions"
+        }
+      ],
+      "finding": "Profit rose slightly by 1,018 million from 2024 to 2025. Revenue increased slightly, but costs rose faster, especially variable costs per member and fixed operating costs, while membership volume declined a bit.",
+      "recommendation": "Management should focus first on reducing cost inflation, especially variable service costs and overhead, because price increases alone were not enough to offset the margin pressure. At the same time, the company should protect demand by reviewing whether the higher monthly price is hurting member retention and consider targeted promotions or lower-cost class formats if volume continues to soften."
+    },
+    "hints": [
+      {
+        "id": "H1",
+        "text": "Start by separating profit into revenue minus variable costs minus fixed costs."
+      },
+      {
+        "id": "H2",
+        "text": "Revenue depends on both the monthly price and the average number of members."
+      },
+      {
+        "id": "H3",
+        "text": "Check whether the change in profit is coming more from top-line changes or from rising costs."
+      },
+      {
+        "id": "H4",
+        "text": "A good answer will explain both the direction of revenue and the direction of costs, not just one of them."
+      }
+    ],
+    "realWorld": []
+  }
+}
