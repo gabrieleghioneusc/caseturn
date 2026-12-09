@@ -10,7 +10,7 @@ export default function Home() {
     <>
       <Header />
       <main className="bg-dots min-h-[calc(100vh-56px)]">
-        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:px-8 lg:py-24">
+        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-12 px-5 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:px-8 lg:py-24">
           <section>
             <h1 className="text-fade max-w-xl font-logo text-[40px] font-light leading-[1.08] tracking-[-0.025em] sm:text-[52px]">
               Practice a case interview out loud.

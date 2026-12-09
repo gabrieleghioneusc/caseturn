@@ -27,8 +27,8 @@ const feedbackSchema = z.object({
     .array(
       z.object({
         step: z.string().describe("The solution step's name, exactly as given"),
-        quote: z.string().describe("The candidate's words where they worked this out, copied exactly; empty if they never did"),
-        value: z.number().nullable().describe("The number they gave for this step, in the step's unit; null if none"),
+        quote: z.string().describe("The candidate's words where they gave that final number, copied exactly; empty if they never did"),
+        value: z.number().nullable().describe("The final number they gave for this step, in the step's unit (if they corrected themselves, the corrected one); null if none"),
       }),
     )
     .describe("One entry per solution step"),
@@ -93,9 +93,16 @@ ${transcript}`;
     }),
     unverifiedQuotes: quotes.filter((q) => !said.includes(norm(q))),
   };
+  // The math score has to agree with the code's step check (seen Dec 9: every step right, math scored 2/5, because the
+  // interviewer had wrongly doubted a number). All steps right: at least 4. Most given steps wrong: at most 2.
+  const judged = debrief.steps.filter((x) => x.correct !== null);
+  const right = judged.filter((x) => x.correct).length;
+  const modelMath = debrief.scores.math;
+  if (judged.length && right === debrief.steps.length) debrief.scores = { ...debrief.scores, math: Math.max(modelMath, 4) };
+  else if (judged.length && right < judged.length / 2) debrief.scores = { ...debrief.scores, math: Math.min(modelMath, 2) };
 
   await updateSession(s.id, (x) => {
-    x.trace.push(event, { at: new Date().toISOString(), stage: "debrief-check", ok: !debrief.unverifiedQuotes.length, output: { steps: debrief.steps.map(({ step, value, expected, correct }) => ({ step, value, expected, correct })), unverifiedQuotes: debrief.unverifiedQuotes } });
+    x.trace.push(event, { at: new Date().toISOString(), stage: "debrief-check", ok: !debrief.unverifiedQuotes.length, output: { steps: debrief.steps.map(({ step, value, expected, correct }) => ({ step, value, expected, correct })), unverifiedQuotes: debrief.unverifiedQuotes, mathScore: { model: modelMath, final: debrief.scores.math } } });
     x.debrief = debrief;
   });
   return { ok: true, debrief };

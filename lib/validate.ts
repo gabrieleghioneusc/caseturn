@@ -49,6 +49,19 @@ export function validateCase(c: CasePacket, sourceUrls: string[] | null): string
   const usesData = steps.some((s) => namesIn(s.formula).some((n) => c.variables.some((v) => v.name === n)));
   if (steps.length && !usesData) err("No solution step uses an exhibit value.");
 
+  // Every case asks why profit fell, so the numbers must show it falling (a case once asked why profit fell while its
+  // own tables showed it rising).
+  for (const s of steps) {
+    const v = vars[s.name];
+    if (v === undefined || !/profit|earnings|income/i.test(s.label) || /margin|%|percent/i.test(s.label)) continue;
+    if (/\bchange\b|differen|delta/i.test(s.label) && v > 0) err(`Step "${s.label}" is +${round(v)}, so profit rose, but the case asks why profit fell. Change the numbers (e.g. make costs grow faster than revenue) so profit is lower in the later period.`);
+    if (/declin|drop|\bfall|fell|decreas|\bloss of\b/i.test(s.label) && v < 0) err(`Step "${s.label}" is ${round(v)}, so profit rose, but the case asks why profit fell. Change the numbers (e.g. make costs grow faster than revenue) so profit is lower in the later period.`);
+  }
+  for (const e of c.exhibits)
+    for (const r of e.rows)
+      if (/^(operating |net |gross )?(profit|income|earnings)\b/i.test(r.label) && !/margin|%|per /i.test(r.label) && r.values.length > 1 && r.values.at(-1)! > r.values[0])
+        err(`Exhibit ${e.id}, row "${r.label}" goes from ${r.values[0]} to ${r.values.at(-1)}, so profit rose, but the case asks why profit fell. Change the numbers (e.g. make costs grow faster than revenue) so profit is lower in the later period.`);
+
   // Hints.
   if (c.hints.length < 2 || c.hints.length > 4) err(`Needs 2 to 4 hints, has ${c.hints.length}.`);
 

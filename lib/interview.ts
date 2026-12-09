@@ -6,6 +6,7 @@ import { evaluate } from "./expr";
 import { traced } from "./ai";
 import { numbersIn, supported } from "./numbers";
 import { updateSession, type Session, type TraceEvent } from "./store";
+import { computeSteps } from "./validate";
 
 /**
  * One interviewer turn. The interviewer never sees the solution. In "retrieval" mode it sees only a catalog of
@@ -79,7 +80,7 @@ How you work:
   2. Analysis: they ask for data and do the math. Don't move on until they have put numbers on the profit change and on what drove it (how much came from volume, price and each cost). When they're vague or just agree, ask for the next piece: "How much did each of those cost them?" or "Which one matters most, in dollars?"
   3. Brainstorm: once the driver is quantified, ask one open question about the business, with no numbers needed. For example why that driver moved, or what levers management has besides the obvious one. Push for two or three ideas.
   4. Synthesis: ask for a final recommendation to the CEO, with the key numbers, the main risks and next steps. If their recommendation leaves out risks or next steps, ask for them once.
-- When they've given the final recommendation (with risks or next steps), acknowledge it in one sentence and call end_interview. Don't grade them; the debrief does that. If they try to recommend before the analysis is done, ask what numbers support it first.
+- When they've given the final recommendation (with risks or next steps), acknowledge it in one sentence and call end_interview. Don't grade them; the debrief does that. If they try to recommend before the analysis is done, ask once what numbers support it; if they say it's their final answer, or give the recommendation again, accept it and call end_interview (the debrief will note what was missing).
 - You speak out loud: one to three short sentences (when reading out an exhibit, as many as the rows need), plain words, no lists, no markdown, no emoji.`;
 }
 
@@ -101,6 +102,48 @@ function allowedNumbers(p: CasePacket, revealed: string[], turns: Session["turns
     ...calcs,
   ];
 }
+
+/**
+ * Experiment 2 (Dec 9): code judges the candidate's numbers, not the interviewer.
+ * Baseline: 3 of 5 real failures were the interviewer confirming a wrong number or calling a right one wrong (it mixed
+ * up $ per cup, thousand cups and $ millions). Every number the candidate states is compared with the solution steps,
+ * recomputed from the exhibits. The closest step decides: within 1% (any scale) it matches; within 40% it's a wrong
+ * attempt at that step. The interviewer gets only the verdict and the step's name, never the correct value, so
+ * the solution stays hidden.
+ */
+export type NumberVerdict = { said: number; step: string; verdict: "matches" | "wrong" };
+const SCALES = [1, 1e3, 1e6, 1e9, 1e-3, 1e-6, 1e-9];
+const relErr = (n: number, v: number) => Math.min(...SCALES.map((k) => Math.abs(Math.abs(n) - Math.abs(v) * k) / (Math.abs(v) * k)));
+const within = (n: number, v: number, tol: number) => relErr(n, v) <= tol;
+export function judgeNumbers(p: CasePacket, text: string): NumberVerdict[] {
+  const steps = computeSteps(p).filter((st): st is typeof st & { value: number } => st.value !== null && st.value !== 0);
+  const data = [...numbersIn(`${p.situation} ${p.question}`), ...p.exhibits.flatMap((e) => e.rows.flatMap((r) => r.values))];
+  const vals = steps.map((st) => st.value);
+  const rowChanges = p.exhibits.flatMap((e) => e.rows.flatMap((r) => r.values.flatMap((a, i) => r.values.flatMap((b, j) => (i === j || !b ? [] : [a - b, ((a - b) / b) * 100])))));
+  const derived = [...vals.flatMap((a, i) => vals.flatMap((b, j) => (i === j || !b ? [] : [a - b, ((a - b) / b) * 100]))), ...rowChanges].filter((d) => d !== 0);
+  const out: NumberVerdict[] = [];
+  for (const n of [...new Set(numbersIn(text))]) {
+    if ((Number.isInteger(n) && Math.abs(n) <= 10) || (Number.isInteger(n) && n >= 1990 && n <= 2040)) continue;
+    if (data.some((d) => within(n, d, 0.001))) continue; // restating a table value, not a result
+    if (derived.some((d) => within(n, d, 0.01))) continue; // a correct change between two results (e.g. profit fell 315k)
+    // The closest step decides: within 1% it's a match (rounding), within 40% a wrong attempt at it.
+    const best = steps.map((st) => ({ st, e: relErr(n, st.value) })).sort((x, y) => x.e - y.e)[0];
+    if (best && best.e <= 0.01) out.push({ said: n, step: best.st.label, verdict: "matches" });
+    else if (best && best.e <= 0.4) out.push({ said: n, step: best.st.label, verdict: "wrong" });
+  }
+  return out;
+}
+const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 3 });
+function verdictNote(v: NumberVerdict[]) {
+  if (!v.length) return "";
+  return `\n\nCode check of the numbers in the candidate's latest answer (computed exactly from the case; trust it over your own arithmetic):\n${v
+    .map((x) => (x.verdict === "matches" ? `- ${fmt(x.said)} matches the correct "${x.step}". Don't call it wrong.` : `- ${fmt(x.said)} looks like "${x.step}" but is wrong. Never confirm it; tell them it's off and ask them to recheck.`))
+    .join("\n")}\nNever say the correct value of a result they haven't reached.`;
+}
+const FINAL = /\b(final (recommendation|answer)|end the interview)\b|\bi'?m done[.!]?\s*$/i;
+const FOREIGN = /[\u0400-\u04FF\u0590-\u06FF\u0900-\u0DFF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/;
+const AFFIRMS = /\b(yes|exactly|spot on)\b|\b(that['’]?s|is|are|looks) (right|correct)\b/i;
+const DENIES = /\b(not|isn['’]?t|aren['’]?t|n['’]t) (quite )?(right|correct)\b|\b(incorrect|wrong|mistake|recheck|double-check)\b|\b(a bit|slightly|is|are|looks) off\b|doesn['’]?t (match|look right)/i;
 
 export type TurnResult = { ok: true; session: Session; ended: boolean } | { ok: false; error: string };
 
@@ -184,7 +227,9 @@ export async function runTurn(s: Session, candidateText: string): Promise<TurnRe
     );
   };
 
-  const system = systemPrompt(p, { ...s, ...state });
+  const verdicts = judgeNumbers(p, candidateText);
+  if (verdicts.length) trace.push({ at: new Date().toISOString(), stage: "number-check", ok: verdicts.every((v) => v.verdict === "matches"), output: { verdicts } });
+  const system = systemPrompt(p, { ...s, ...state }) + verdictNote(verdicts);
   let { result, event } = await call(system, "interview");
   trace.push(event);
   if (!result) {
@@ -201,12 +246,30 @@ export async function runTurn(s: Session, candidateText: string): Promise<TurnRe
   const missedReveal = () => !shownNow.length && SHOWS.test(reply);
   const asks = (t: string) => t.includes("?") || /\b(please|give me|walk me|tell me|what|how|which|can you)\b/i.test(t);
   const missedEnd = () => !ended && CLOSES.test(reply) && !asks(reply);
+  // The reply must agree with the code's verdict: no "yes, correct" on a wrong number, no "that's off" when every number matched.
+  const wrongVerdict = () =>
+    (verdicts.some((v) => v.verdict === "wrong") && AFFIRMS.test(reply) && !DENIES.test(reply)) ||
+    (verdicts.length > 0 && verdicts.every((v) => v.verdict === "matches") && DENIES.test(reply) && !AFFIRMS.test(reply));
+  // Telling them the right value of a step they got wrong gives the answer away (the calculator makes it "supported").
+  const stepValues = computeSteps(p);
+  const leaksAnswer = () => {
+    const targets = verdicts.filter((v) => v.verdict === "wrong").flatMap((v) => stepValues.filter((st) => st.label === v.step && st.value !== null).map((st) => st.value as number));
+    const theirs = numbersIn(candidateText);
+    return numbersIn(reply).some((n) => !theirs.some((t) => within(n, t, 0.001)) && targets.some((t) => within(n, t, 0.01)));
+  };
+  const wrongOrLeak = () => wrongVerdict() || leaksAnswer();
+  // The candidate said they're done: the interview has to end, not ask for more (seen Dec 9: it kept asking for numbers).
+  const saysFinal = FINAL.test(candidateText) && !candidateText.includes("?");
+  const missedFinal = () => saysFinal && !ended;
+  // Models occasionally drop a word in another script into an English reply (seen Dec 9: a Hindi word mid-sentence).
+  const garbled = () => FOREIGN.test(reply);
   let unsupported = reply ? check() : [];
   let noReveal = missedReveal();
-  let noEnd = missedEnd();
-  trace.push({ at: new Date().toISOString(), stage: "check", ok: (!!reply || ended) && !unsupported.length && !noReveal && !noEnd, output: { reply, unsupported, empty: !reply, saysShownButNoReveal: noReveal, closesButNoEnd: noEnd } });
+  let noEnd = missedEnd() || missedFinal() || garbled();
+  let badVerdict = wrongOrLeak();
+  trace.push({ at: new Date().toISOString(), stage: "check", ok: (!!reply || ended) && !unsupported.length && !noReveal && !noEnd && !badVerdict, output: { reply, unsupported, empty: !reply, saysShownButNoReveal: noReveal, closesButNoEnd: missedEnd(), saidFinalButNoEnd: missedFinal(), notEnglish: garbled(), contradictsNumberCheck: badVerdict } });
 
-  if ((!reply && !ended) || unsupported.length || noReveal || noEnd) {
+  if ((!reply && !ended) || unsupported.length || noReveal || noEnd || badVerdict) {
     // The retry is a full redo: undo what the first attempt revealed or used, so a hint isn't spent twice.
     const first = { state: structuredClone(state), shownNow: [...shownNow], hintNow, ended };
     Object.assign(state, { revealed: [...s.revealed], hintsUsed: s.hintsUsed, calculations: [...s.calculations] });
@@ -217,8 +280,14 @@ export async function runTurn(s: Session, candidateText: string): Promise<TurnRe
       ? "Your last attempt produced no spoken reply."
       : unsupported.length
         ? `Your draft reply was: "${reply}". It mentions ${unsupported.join(", ")}, which isn't in any exhibit you've shown, the candidate's words or your calculator results.`
-        : noReveal
+        : badVerdict
+          ? `Your draft reply was: "${reply}". It contradicts the code check of the candidate's numbers above, or gives them the correct value of a result they got wrong. Follow the check: never confirm a number it marks wrong, never say the correct value, and don't call a matching number wrong.`
+          : noReveal
           ? `Your draft reply was: "${reply}". It says you're showing data, but you didn't call reveal_exhibit, so nothing appeared on the candidate's screen. Call reveal_exhibit with the right exhibit id first.`
+          : garbled()
+          ? `Your draft reply was: "${reply}". It contains words that aren't English. Reply only in English.`
+          : missedFinal()
+          ? `Your draft reply was: "${reply}". The candidate said this is their final recommendation. Acknowledge it in one sentence and call end_interview now; don't ask for more.`
           : `Your draft reply was: "${reply}". It closes the interview, but you didn't call end_interview, so the candidate is left waiting with no debrief. If they have given their final recommendation, call end_interview; if not, ask for what's missing instead.`;
     const retry = await call(
       `${system}\n\n${why} Rewrite your reply. If they need data, reveal the exhibit that has it; if the case doesn't contain it, say so; check math with calculate.`,
@@ -229,8 +298,9 @@ export async function runTurn(s: Session, candidateText: string): Promise<TurnRe
       reply = replyText(retry.result);
       unsupported = check();
       noReveal = missedReveal();
-      noEnd = missedEnd();
-      trace.push({ at: new Date().toISOString(), stage: "check", ok: !unsupported.length && !noReveal && !noEnd, output: { reply, unsupported, saysShownButNoReveal: noReveal, closesButNoEnd: noEnd, afterRetry: true } });
+      noEnd = missedEnd() || missedFinal() || garbled();
+      badVerdict = wrongOrLeak();
+      trace.push({ at: new Date().toISOString(), stage: "check", ok: !unsupported.length && !noReveal && !noEnd && !badVerdict, output: { reply, unsupported, saysShownButNoReveal: noReveal, closesButNoEnd: noEnd, contradictsNumberCheck: badVerdict, afterRetry: true } });
     } else {
       // Retry gave nothing: keep the first attempt (flagged in the trace) with what it revealed.
       Object.assign(state, first.state);
@@ -239,6 +309,13 @@ export async function runTurn(s: Session, candidateText: string): Promise<TurnRe
       ended = first.ended;
     }
   }
+  // Said it's final twice over (their words, then the retry still didn't end): end it in code rather than loop.
+  if (missedFinal()) {
+    ended = true;
+    if (!reply || reply.includes("?")) reply = "Thanks, that's your final recommendation. Let's look at how you did.";
+    trace.push({ at: new Date().toISOString(), stage: "check", ok: true, output: { endedInCode: "candidate said final" } });
+  }
+  if (garbled()) reply = reply.replace(new RegExp(FOREIGN.source + "+", "g"), "").replace(/\s{2,}/g, " ");
   if (!reply) reply = ended ? "Thanks, that's a clear recommendation. Let's look at how you did." : "Sorry, could you say that again?";
 
   const at = new Date().toISOString();

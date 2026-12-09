@@ -10,7 +10,8 @@ import { getRecord, putRecord } from "./records";
 
 /**
  * Builds a case in four stages, each its own model call or check:
- * research (web search, cached per industry) -> write the case -> validate in code -> up to two repairs if it failed.
+ * research (web search, cached per industry) -> write the case -> validate in code -> up to two repairs if it failed
+ * -> one fresh draft with one repair of its own.
  * A case that still fails is rejected: nobody gets interviewed on numbers that don't add up.
  */
 
@@ -64,7 +65,7 @@ async function research(industry: string): Promise<{ research: Research | null; 
 const SYSTEM = `You write beginner consulting case interviews: profitability cases for undergraduates.
 
 The case is fictional. Its company and every number in its exhibits are invented, realistic for the industry, and easy to do by hand (round numbers, no more than one decimal).
-Shape: the client's profit fell (or is falling); the candidate must find out why by splitting profit into revenue (price x volume) and costs (fixed and variable), find the driver, and recommend what to do.
+Shape: the client's profit fell (or is falling), so in the numbers the later period's profit must be lower than the earlier one, even if the real company's profit rose; the candidate must find out why by splitting profit into revenue (price x volume) and costs (fixed and variable), find the driver, and recommend what to do.
 
 Rules:
 - Exhibits hold every number the solution needs. Two or three exhibits, one unit each, at most 6 rows and 4 columns.
@@ -116,22 +117,25 @@ export async function buildCase(industry: string, opts: { repair?: boolean; onSt
   const attempts = [validateCase(packet, urls)];
   log({ at: new Date().toISOString(), stage: "validate", ok: !attempts[0].length, output: { errors: attempts[0] } });
 
-  // Up to two repairs, each re-checked in code; still failing after that, the case is rejected rather than shown.
-  for (let round = 1; round <= MAX_REPAIRS && opts.repair !== false && attempts[attempts.length - 1].length; round++) {
-    await opts.onStage?.("repair");
-    const errors = attempts[attempts.length - 1];
-    const fix = await write(
-      SYSTEM,
-      `${userPrompt}\n\nYour previous case:\n${JSON.stringify(packet)}\n\nIt failed these checks:\n${errors.map((e) => `- ${e}`).join("\n")}\n\n` +
-        "Return the corrected case. Change only what's needed to fix the checks; keep everything else the same.",
-      "repair",
-    );
-    log(fix.event);
-    if (!fix.result) break;
-    packet = fix.result.output;
-    attempts.push(validateCase(packet, urls));
-    log({ at: new Date().toISOString(), stage: "validate", ok: !attempts[attempts.length - 1].length, output: { errors: attempts[attempts.length - 1], afterRepair: round } });
-  }
+  // Repairs, each re-checked in code; still failing after that, the case is rejected rather than shown.
+  const repair = async (rounds: number, extra: Record<string, unknown> = {}) => {
+    for (let round = 1; round <= rounds && opts.repair !== false && attempts[attempts.length - 1].length; round++) {
+      await opts.onStage?.("repair");
+      const errors = attempts[attempts.length - 1];
+      const fix = await write(
+        SYSTEM,
+        `${userPrompt}\n\nYour previous case:\n${JSON.stringify(packet)}\n\nIt failed these checks:\n${errors.map((e) => `- ${e}`).join("\n")}\n\n` +
+          "Return the corrected case. Change only what's needed to fix the checks; keep everything else the same.",
+        "repair",
+      );
+      log(fix.event);
+      if (!fix.result) break;
+      packet = fix.result.output;
+      attempts.push(validateCase(packet, urls));
+      log({ at: new Date().toISOString(), stage: "validate", ok: !attempts[attempts.length - 1].length, output: { errors: attempts[attempts.length - 1], afterRepair: round, ...extra } });
+    }
+  };
+  await repair(MAX_REPAIRS);
 
   // Still failing: one fresh draft (a new case, not another patch), checked the same way. Repairs tend to fix one unit
   // slip and add another; a clean rewrite often doesn't make the slip at all.
@@ -144,6 +148,8 @@ export async function buildCase(industry: string, opts: { repair?: boolean; onSt
       packet = fresh.result.output;
       attempts.push(validateCase(packet, urls));
       log({ at: new Date().toISOString(), stage: "validate", ok: !attempts[attempts.length - 1].length, output: { errors: attempts[attempts.length - 1], freshDraft: true } });
+      // The fresh draft gets one repair of its own (in Dec 9 demo checks a fresh draft with one slip got rejected).
+      await repair(1, { freshDraft: true });
     }
   }
 

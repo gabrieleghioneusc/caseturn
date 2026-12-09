@@ -221,7 +221,7 @@ export function Interview({ initial }: { initial: PublicSession }) {
         </div>
       </Header>
 
-      <main className="grid lg:h-[calc(100vh-56px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <main className="grid grid-cols-[minmax(0,1fr)] lg:h-[calc(100vh-56px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         {/* The case: what the candidate has been given so far. */}
         <section className="space-y-6 border-line px-5 py-7 lg:overflow-y-auto lg:border-r lg:px-8">
           <div>
@@ -329,7 +329,7 @@ function Transcript({ turns, opening, className = "" }: { turns: PublicSession["
         <li key={i} className="animate-rise">
           <Label className="mb-1">{t.role === "interviewer" ? "Interviewer" : "You"}</Label>
           {i === 0 && t.role === "interviewer" && t.text.startsWith(opening.slice(0, 40)) ? (
-            <p className="text-[14px] text-faint">Read you the case. It&apos;s on the left.</p>
+            <p className="text-[14px] text-faint">The case is on the left.</p>
           ) : t.role === "interviewer" ? (
             <p className="font-logo text-[19px] font-light leading-snug tracking-[-0.01em]">{t.text}</p>
           ) : (
