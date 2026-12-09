@@ -125,7 +125,9 @@ export function Interview({ initial }: { initial: PublicSession }) {
     }
     setS(j.session);
     setPhase("idle");
-    if (j.ended) end();
+    if (j.ended) return end();
+    // Back to the box, so the next answer can be typed straight away (and a space types a space, not the mic).
+    requestAnimationFrame(() => box.current?.focus());
   }
 
   async function mic() {

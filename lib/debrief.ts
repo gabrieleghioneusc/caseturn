@@ -6,6 +6,10 @@ import { close } from "./expr";
 import { updateSession, type Session } from "./store";
 import { computeSteps } from "./validate";
 
+/** "80" said about $80 million is right when the solution works in dollars (80,000,000): seen Dec 8, where a correct
+ *  candidate was marked wrong on every step. Sign is ignored ("fell 6" vs -6). */
+const sameUpToScale = (a: number, b: number) => [1, 1e3, 1e6, 1e9, 1e-3, 1e-6, 1e-9].some((k) => close(Math.abs(a), Math.abs(b) * k));
+
 /**
  * The debrief is the only stage that sees the hidden solution, and only after the interview has ended.
  * The model reads the transcript and pulls out what the candidate said for each solution step; code then decides
@@ -84,7 +88,7 @@ ${transcript}`;
         unit: st.unit,
         quote: c?.quote ?? "",
         value,
-        correct: value === null || st.value === null ? null : close(value, st.value) || close(Math.abs(value), Math.abs(st.value)),
+        correct: value === null || st.value === null ? null : sameUpToScale(value, st.value),
       };
     }),
     unverifiedQuotes: quotes.filter((q) => !said.includes(norm(q))),

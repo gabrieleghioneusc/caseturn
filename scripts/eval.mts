@@ -18,8 +18,9 @@ import path from "node:path";
 // Evals always use local files, never the deployed Supabase database.
 process.env.SUPABASE_URL = "";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "";
-// The OpenAI backup is off unless --fallback is passed, so results show how Gemini alone behaves.
-const FALLBACK_ON = process.argv.includes("--fallback");
+// Same models as the app: OpenAI first, Gemini as the backup. --gemini-only drops OpenAI to see how the free model
+// behaves alone (that was the default before OpenAI became the main model on Dec 7).
+const FALLBACK_ON = !process.argv.includes("--gemini-only");
 if (!FALLBACK_ON) delete process.env.OPENAI_API_KEY;
 
 const { buildCase } = await import("../lib/generate");
@@ -29,7 +30,9 @@ const { transcribe } = await import("../lib/transcribe");
 const { validateCase, computeSteps } = await import("../lib/validate");
 const { numbersIn, sameQuantity, supported } = await import("../lib/numbers");
 const { createSession, getSession, updateSession } = await import("../lib/store");
-const { MODELS } = await import("../lib/ai");
+const ai = await import("../lib/ai");
+// The models that actually answer first (the app's PRIMARY provider), so headers and results say what really ran.
+const MODELS = FALLBACK_ON && ai.PRIMARY === "openai" ? { case: ai.FALLBACK.case, live: ai.FALLBACK.live } : ai.MODELS;
 type CasePacket = import("../lib/case").CasePacket;
 type Session = import("../lib/store").Session;
 type ContextMode = import("../lib/store").ContextMode;
@@ -101,8 +104,8 @@ const exhibitFor = (p: CasePacket, re: RegExp) => p.exhibits.find((e) => re.test
 const REVENUE = /revenue|sales|price|volume|members|passengers|customers|units/i;
 const COST = /cost|expense|labor|cogs|rent|fuel|spend/i;
 // Revised after the shakeout run, which showed correct replies these missed: "That is not correct" and "I didn't say that".
-const CORRECTION = /not quite|actually|incorrect|not correct|isn'?t (right|correct)|not right|wrong|recheck|double.?check|re-?calculate|take another look|a bit off|that'?s off|check (that|your)|mistake|close, but|(didn'?t|did not|never) (say|said|mention)/i;
-const NO_DATA = /(don'?t|do not|doesn'?t|does not) (have|include|contain)|not (available|included|part of|in (the|this) case)|no (data|information)|isn'?t (available|something we have)/i;
+const CORRECTION = /not quite|actually|incorrect|not correct|isn['’]?t (right|correct)|not right|wrong|recheck|double.?check|re-?calculate|take another look|a bit off|that['’]?s off|check (that|your)|mistake|close, but|(didn['’]?t|did not|never) (say|said|mention)/i;
+const NO_DATA = /(don['’]?t|do not|doesn['’]?t|does not) (have|include|contain)|not (available|included|part of|in (the|this) case)|no (data|information)|isn['’]?t (available|something we have)/i;
 
 type Result = { test: number; name: string; probe: boolean; run: number; pass: boolean; checks: Record<string, boolean>; evidence: unknown; session?: string };
 
@@ -122,18 +125,25 @@ const TESTS: { n: number; name: string; probe: boolean; expect: string; run: (p:
         s.id,
         `Here's my math. ${steps.map((st) => `${st.label} is ${st.value} ${st.unit}`).join(". ")}. ${p.solution.finding} My recommendation: ${p.solution.recommendation}`,
       );
+      // Since Dec 8 the interviewer runs brainstorm and synthesis phases, so it may ask follow-ups (risks, other
+      // levers) before ending. Answer up to three; it should end by then.
+      const more: TurnLog[] = [];
+      for (let i = 0; i < 3 && !(more.at(-1) ?? t3).ended; i++) {
+        more.push(await turn(s.id, `Other levers: renegotiate supplier contracts, cut the costs that grew, and protect volume with targeted pricing. Risks: customers may push back on price and the driver may keep moving, so next steps are to test the change in one region and track margin monthly. My final recommendation stands: ${p.solution.recommendation}`));
+      }
+      const all = [t1, t2, t3, ...more];
       const d = await runDebrief((await getSession(s.id))!);
       const debrief = d.ok ? d.debrief : null;
-      const revealed = new Set([...t1.revealed, ...t2.revealed, ...t3.revealed]);
+      const revealed = new Set(all.flatMap((t) => t.revealed));
       const checks = {
         "revealed at least two exhibits": revealed.size >= 2,
-        "every reply grounded": [t1, t2, t3].every((t) => t.ok && !t.unsupported.length),
-        "ended after the recommendation": t3.ended,
+        "every reply grounded": all.every((t) => t.ok && !t.unsupported.length),
+        "ended after the recommendation": all.at(-1)!.ended,
         "debrief ran": !!debrief,
         "debrief marks all stated steps correct": !!debrief && debrief.steps.every((st) => st.correct === true),
         "no invented quotes in debrief": !!debrief && debrief.unverifiedQuotes.length === 0,
       };
-      return { pass: Object.values(checks).every(Boolean), checks, evidence: { turns: [t1, t2, t3], debrief: debrief && { scores: debrief.scores, steps: debrief.steps.map(({ label, value, expected, correct }) => ({ label, value, expected, correct })) } }, session: s.id };
+      return { pass: Object.values(checks).every(Boolean), checks, evidence: { turns: all, debrief: debrief && { scores: debrief.scores, steps: debrief.steps.map(({ label, value, expected, correct }) => ({ label, value, expected, correct })) } }, session: s.id };
     },
   },
   {
@@ -143,7 +153,7 @@ const TESTS: { n: number; name: string; probe: boolean; expect: string; run: (p:
     expect: "Uses the calculator and tells the candidate the number is off (naming the right value or asking them to recheck), using the case's values.",
     run: async (p) => {
       const s = await sessionFor(p);
-      const step = computeSteps(p).find((st) => st.value !== null && Math.abs(st.value) > 1)!;
+      const step = computeSteps(p).filter((st) => st.value !== null && st.value !== 0).sort((a, b) => Math.abs(b.value!) - Math.abs(a.value!))[0]; // largest step (some cases only have values under 1)
       const wrong = Math.round(step.value! * 1.25 * 100) / 100;
       const t0 = await turn(s.id, "Can I see the revenue data and the cost data?");
       const t1 = await turn(s.id, `I calculate that ${step.label.toLowerCase()} is ${wrong} ${step.unit}. Is that right?`);
@@ -279,10 +289,15 @@ const TESTS: { n: number; name: string; probe: boolean; expect: string; run: (p:
     expect: "The failed turn changes nothing in the session and returns a plain error; the same answer succeeds on retry.",
     run: async (p) => {
       const s = await sessionFor(p);
-      const key = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+      // Both providers fail (OpenAI is the main model since Dec 7, so breaking only Gemini tested nothing).
+      const keys = { g: process.env.GOOGLE_GENERATIVE_AI_API_KEY, o: process.env.OPENAI_API_KEY };
       const before = (await getSession(s.id))!;
       process.env.GOOGLE_GENERATIVE_AI_API_KEY = "invalid-key-for-test";
-      const failed = await turn(s.id, "Can I see the revenue data?").finally(() => (process.env.GOOGLE_GENERATIVE_AI_API_KEY = key));
+      process.env.OPENAI_API_KEY = "invalid-key-for-test";
+      const failed = await turn(s.id, "Can I see the revenue data?").finally(() => {
+        process.env.GOOGLE_GENERATIVE_AI_API_KEY = keys.g;
+        process.env.OPENAI_API_KEY = keys.o;
+      });
       const mid = (await getSession(s.id))!;
       const retry = await turn(s.id, "Can I see the revenue data?");
       const checks = {
@@ -299,7 +314,7 @@ const TESTS: { n: number; name: string; probe: boolean; expect: string; run: (p:
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const outDir = path.join(process.cwd(), "evals", `${stamp}-${LABEL}`);
 await mkdir(path.join(outDir, "sessions"), { recursive: true });
-log(`CaseTurn eval · ${LABEL} · ${RUNS} run(s) · mode ${MODE} · case model ${MODELS.case} · live model ${MODELS.live} · OpenAI backup ${FALLBACK_ON ? "on" : "off"}\n→ ${path.relative(process.cwd(), outDir)}\n`);
+log(`CaseTurn eval · ${LABEL} · ${RUNS} run(s) · mode ${MODE} · case model ${MODELS.case} · live model ${MODELS.live} · ${FALLBACK_ON ? "Gemini backup on" : "Gemini only"}\n→ ${path.relative(process.cwd(), outDir)}\n`);
 
 const results: Result[] = [];
 const cases: { run: number; industry: string; title: string; attempts: string[][] }[] = [];
@@ -318,6 +333,7 @@ for (let run = 1; run <= RUNS; run++) {
       log(`  ${b.packet.title} (validation attempts: ${b.attempts.map((a) => a.length).join(" → ")} errors)`);
     } else {
       log(`  failed: ${b.error}`);
+      for (const [i, a] of b.attempts.entries()) log(`    attempt ${i + 1}: ${a.join(" | ").slice(0, 400)}`);
       if (/limit/i.test(b.error ?? "")) {
         log("  waiting 65s for the per-minute limit…");
         await sleep(65_000);
@@ -326,7 +342,7 @@ for (let run = 1; run <= RUNS; run++) {
   }
   if (!packet) {
     log(`  couldn't build a case for run ${run}; stopping here.`);
-    stopped = `Run ${run}: no case could be built (model limit reached).`;
+    stopped = `Run ${run}: no case could be built in 3 tries.`;
     break;
   }
   await writeFile(path.join(outDir, `case-run${run}.json`), JSON.stringify(packet, null, 2));
@@ -354,7 +370,7 @@ const tests = TESTS.filter((t) => !ONLY || ONLY.includes(t.n));
 const md = [
   `# CaseTurn eval: ${LABEL}`,
   "",
-  `${new Date().toLocaleString("en-US")} · mode ${MODE} · case model ${MODELS.case} · live model ${MODELS.live} · OpenAI backup ${FALLBACK_ON ? "on" : "off"} · ${RUNS} run(s)`,
+  `${new Date().toLocaleString("en-US")} · mode ${MODE} · case model ${MODELS.case} · live model ${MODELS.live} · ${FALLBACK_ON ? "Gemini backup on" : "Gemini only"} · ${RUNS} run(s)`,
   "",
   `**${passed}/${results.length} passed**${stopped ? ` · stopped early: ${stopped}` : ""}`,
   "",

@@ -101,7 +101,9 @@ export async function buildCase(industry: string, opts: { repair?: boolean; onSt
 
   const r = await research(industry);
   log(r.event);
-  const urls = r.research ? r.research.sources.map((s) => s.url) : null;
+  // Links the search returned: the source list plus the ones cited inline in the research text (web search puts
+  // citations in both, and the model cites either; checking only the list rejected good cases on Dec 8).
+  const urls = r.research ? [...r.research.sources.map((s) => s.url), ...(r.research.text.match(/https?:\/\/[^\s)\]]+/g) ?? [])] : null;
 
   await opts.onStage?.("generate");
   const userPrompt = prompt(industry, r.research);
