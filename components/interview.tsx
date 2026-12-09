@@ -24,6 +24,16 @@ export function Interview({ initial }: { initial: PublicSession }) {
   const rec = useRecorder();
   const voice = useVoice();
   const box = useRef<HTMLTextAreaElement>(null);
+  // What the box shows: the draft, plus the live captions while recording.
+  const shown = phase === "recording" || phase === "transcribing" ? [draft.trim(), rec.live].filter(Boolean).join(" ") : draft;
+  // Grow with the text (up to about 8 lines, then scroll), and keep the newest words in view while speaking.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight + 2, 220)}px`;
+    el.scrollTop = el.scrollHeight;
+  }, [shown]);
   const log = useRef<HTMLDivElement>(null);
 
   // Speak interviewer lines that arrive while the page is open (not ones already there on load).
@@ -281,12 +291,12 @@ export function Interview({ initial }: { initial: PublicSession }) {
                     </button>
                     <textarea
                       ref={box}
-                      value={phase === "recording" || phase === "transcribing" ? [draft.trim(), rec.live].filter(Boolean).join(" ") : draft}
+                      value={shown}
                       onChange={(e) => setDraft(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), send());
                       }}
-                      rows={Math.min(6, Math.max(1, draft.split("\n").length + Math.floor(draft.length / 70)))}
+                      rows={1}
                       placeholder={phase === "recording" ? "Listening…" : phase === "transcribing" ? "Transcribing…" : "Speak (space) or type your answer"}
                       disabled={phase === "recording" || phase === "transcribing"}
                       className="min-h-12 flex-1 resize-none border border-line-strong bg-transparent px-3 py-[11px] text-[14px] leading-relaxed outline-none placeholder:text-faint focus:border-fg disabled:bg-panel-2"
