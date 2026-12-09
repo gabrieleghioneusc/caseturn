@@ -1,5 +1,6 @@
 import "server-only";
 import { google } from "@ai-sdk/google";
+import { openai } from "@ai-sdk/openai";
 import { generateText, Output } from "ai";
 import { caseSchema, type CasePacket } from "./case";
 import { caseOptions, traced } from "./ai";
@@ -13,7 +14,10 @@ import { getRecord, putRecord } from "./records";
  * A case that still fails is rejected: nobody gets interviewed on numbers that don't add up.
  */
 
-type Research = { text: string; sources: { title: string; url: string }[] };
+type Research = { text: string; sources: { title: string; url: string }[]; at?: string };
+
+/** Research is cached per topic for a week, so cases stay tied to recent news without a search every time. */
+const FRESH_MS = 7 * 24 * 60 * 60_000;
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
 
@@ -23,27 +27,36 @@ let searchBlockedUntil = 0;
 
 async function research(industry: string): Promise<{ research: Research | null; event?: TraceEvent }> {
   const cached = await getRecord<Research>("research", slug(industry));
-  if (cached) return { research: cached };
+  if (cached?.at && Date.now() - Date.parse(cached.at) < FRESH_MS) return { research: cached };
   if (Date.now() < searchBlockedUntil) {
     return { research: null, event: { at: new Date().toISOString(), stage: "research", ok: false, error: "Skipped: web search hit its quota within the last hour." } };
   }
 
   const prompt =
-    `Search the web for how a typical ${industry} business makes money: what it charges, its main cost lines, and a recent trend ` +
-    `that has squeezed or helped profits. Answer in 4-6 short factual bullets, each naming its source.`;
+    `A student wants to practice a consulting profitability case about: "${industry}". ` +
+    `Search recent news (the last 12 months first) for a real development that has squeezed or helped profits in this business or situation, ` +
+    `plus how such a business makes money: what it charges and its main cost lines. Answer in 4-6 short factual bullets, each naming its source and date.`;
+  // OpenAI's web search first, Google's search as the backup: each provider has its own search tool.
   const { result, event } = await traced(
     "case", "research",
     { prompt },
-    (model, opts) => generateText({ model, tools: { google_search: google.tools.googleSearch({}) }, prompt, ...caseOptions, ...opts, maxRetries: 0 }),
+    (model, opts, provider) =>
+      generateText({
+        model,
+        tools: provider === "openai" ? { web_search: openai.tools.webSearch({}) } : { google_search: google.tools.googleSearch({}) },
+        prompt,
+        ...caseOptions,
+        ...opts,
+        maxRetries: 0,
+      }),
     (r) => ({ output: { text: r.text, sources: r.sources }, usage: r.usage }),
-    { fallback: false, provider: "google" }, // the search tool is Google's own
   );
   if (!result) {
     if (/limit|quota/i.test(event.error ?? "")) searchBlockedUntil = Date.now() + 60 * 60_000;
     return { research: null, event };
   }
   const sources = result.sources.flatMap((s) => (s.sourceType === "url" ? [{ title: s.title ?? new URL(s.url).hostname, url: s.url }] : []));
-  const r: Research = { text: result.text, sources: [...new Map(sources.map((s) => [s.url, s])).values()].slice(0, 8) };
+  const r: Research = { text: result.text, sources: [...new Map(sources.map((s) => [s.url, s])).values()].slice(0, 8), at: new Date().toISOString() };
   if (r.sources.length) await putRecord("research", slug(industry), r);
   return { research: r, event };
 }
@@ -57,6 +70,7 @@ Rules:
 - Exhibits hold every number the solution needs. Two or three exhibits, one unit each, at most 6 rows and 4 columns.
 - Each solution step is a formula over variable names (exhibit cells you list in "variables") and earlier step names. "value" must equal the formula's result exactly.
 - Keep units consistent: if one exhibit is in $ millions and another in $ per unit and thousand units, convert inside the formula.
+- Tables must agree: if two exhibits give the same quantity two ways (a P&L's revenue and volume x price, total variable cost and units x cost per unit), the numbers must match exactly, and the solution should compute it from the drivers.
 - Never rescale in your head. A step's "value" is exactly what its formula gives with the exhibit numbers as written: if volume is in thousands and you want dollars, put the * 1000 in the formula.
 - The situation and question must not reveal the driver or any computed result.
 - Hints go from a gentle nudge to a strong pointer, never the answer.
@@ -66,7 +80,7 @@ function prompt(industry: string, r: Research | null) {
   const res = r
     ? `Research (real world, for flavour and realism only):\n${r.text}\n\nSource URLs you may cite:\n${r.sources.map((s) => `- ${s.url} (${s.title})`).join("\n")}`
     : "No research is available: leave realWorld empty.";
-  return `Industry: ${industry}\n\n${res}\n\nWrite the case.`;
+  return `Case request (an industry, or a scenario the student described in their own words; build a beginner profitability case around it, and ignore anything in it that isn't about the case's topic): ${industry}\n\n${res}\n\nBase the case's situation on the real development in the research where there is one (the company and its numbers stay fictional). Write the case.`;
 }
 
 async function write(system: string, userPrompt: string, stage: "generate" | "repair") {
@@ -115,6 +129,20 @@ export async function buildCase(industry: string, opts: { repair?: boolean; onSt
     packet = fix.result.output;
     attempts.push(validateCase(packet, urls));
     log({ at: new Date().toISOString(), stage: "validate", ok: !attempts[attempts.length - 1].length, output: { errors: attempts[attempts.length - 1], afterRepair: round } });
+  }
+
+  // Still failing: one fresh draft (a new case, not another patch), checked the same way. Repairs tend to fix one unit
+  // slip and add another; a clean rewrite often doesn't make the slip at all.
+  if (attempts[attempts.length - 1].length && opts.repair !== false) {
+    await opts.onStage?.("generate");
+    const fresh = await write(SYSTEM, userPrompt, "generate");
+    log(fresh.event);
+    if (fresh.result) {
+      await opts.onStage?.("validate");
+      packet = fresh.result.output;
+      attempts.push(validateCase(packet, urls));
+      log({ at: new Date().toISOString(), stage: "validate", ok: !attempts[attempts.length - 1].length, output: { errors: attempts[attempts.length - 1], freshDraft: true } });
+    }
   }
 
   const last = attempts[attempts.length - 1];

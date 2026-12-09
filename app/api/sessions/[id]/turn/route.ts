@@ -13,6 +13,5 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const r = await runTurn(s, answer);
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: 502 });
-  const fresh = (await getSession(s.id))!;
-  return NextResponse.json({ session: publicView(fresh), ended: r.ended });
+  return NextResponse.json({ session: publicView(r.session), ended: r.ended });
 }

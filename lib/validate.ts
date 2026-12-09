@@ -64,7 +64,7 @@ export function validateCase(c: CasePacket, sourceUrls: string[] | null): string
   // Real-world facts must cite a source the research actually returned.
   for (const f of c.realWorld) {
     if (!/^https?:\/\//.test(f.url)) err(`Real-world fact "${f.fact.slice(0, 60)}" has no valid link.`);
-    else if (sourceUrls && !sourceUrls.includes(f.url)) err(`Real-world fact "${f.fact.slice(0, 60)}" cites a link the research didn't return: ${f.url}`);
+    else if (sourceUrls && !sourceUrls.map(bare).includes(bare(f.url))) err(`Real-world fact "${f.fact.slice(0, 60)}" cites a link the research didn't return: ${f.url}`);
   }
   if (!sourceUrls && c.realWorld.length) err("Real-world facts listed, but no research was done.");
 
@@ -89,3 +89,5 @@ export function computeSteps(c: CasePacket) {
 }
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
+/** A link without tracking parameters (web search adds ?utm_source=openai to some and not others). */
+const bare = (u: string) => u.replace(/[?&]utm_[^&#]*/g, "").replace(/\?(#|$)/, "$1").replace(/\/$/, "");

@@ -1,8 +1,10 @@
 "use client";
 
-import { ArrowRight, Shuffle } from "lucide-react";
+import { ArrowRight, Mic, Shuffle, Square } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { remember } from "./past-cases";
+import { useDictation } from "./voice";
 
 export function StartCase({ industries }: { industries: string[] }) {
   const router = useRouter();
@@ -10,6 +12,19 @@ export function StartCase({ industries }: { industries: string[] }) {
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const dict = useDictation();
+  // While dictating, the words go into the box live; what was typed before stays in front.
+  const [before, setBefore] = useState("");
+  useEffect(() => {
+    if (dict.listening) setCustom([before, dict.heard].filter(Boolean).join(" ").slice(0, 300));
+  }, [dict.heard, dict.listening, before]);
+  const toggleMic = () => {
+    if (dict.listening) return dict.stop();
+    setBefore(custom.trim());
+    setPick("");
+    dict.start();
+  };
 
   const industry = custom.trim() || pick;
 
@@ -24,6 +39,7 @@ export function StartCase({ industries }: { industries: string[] }) {
       setError(j.error || "Couldn't start a case.");
       return;
     }
+    remember(j.id);
     router.push(`/s/${j.id}`);
   }
 
@@ -41,23 +57,39 @@ export function StartCase({ industries }: { industries: string[] }) {
             {i}
           </button>
         ))}
-        <input
+      </div>
+
+      <div className={`mt-4 flex items-start gap-2 border transition-colors ${custom.trim() || dict.listening ? "border-fg" : "border-line-strong focus-within:border-fg"}`}>
+        <textarea
           value={custom}
           onChange={(e) => setCustom(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && !busy && start()}
-          placeholder="Other industry"
-          maxLength={60}
-          className={`h-8 w-40 border bg-transparent px-3 text-[13px] outline-none placeholder:text-faint ${custom.trim() ? "border-fg" : "border-line-strong focus:border-fg"}`}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), !busy && start());
+          }}
+          placeholder={dict.listening ? "Listening…" : "Or describe your own case: an industry, a company type, a news story…"}
+          maxLength={300}
+          rows={2}
+          className="min-h-16 flex-1 resize-none bg-transparent px-3 py-2.5 text-[14px] leading-relaxed outline-none placeholder:text-faint"
         />
+        {dict.supported && (
+          <button
+            type="button"
+            onClick={toggleMic}
+            aria-label={dict.listening ? "Stop dictating" : "Describe it out loud"}
+            className={`m-2 grid size-9 shrink-0 place-items-center rounded-full transition-colors ${dict.listening ? "bg-pastel-red text-fg" : "text-muted hover:bg-panel-2 hover:text-fg"}`}
+          >
+            {dict.listening ? <Square size={12} fill="currentColor" /> : <Mic size={16} />}
+          </button>
+        )}
       </div>
 
       <div className="mt-8 flex items-center gap-4">
         <button
-          onClick={start}
+          onClick={() => (dict.stop(), start())}
           disabled={busy}
           className="inline-flex h-11 items-center gap-2 bg-accent px-5 text-[14px] font-medium text-on-accent transition-opacity hover:opacity-85 disabled:opacity-50"
         >
-          {busy ? "Starting…" : "Start a profitability case"}
+          {busy ? "Starting…" : custom.trim() ? "Build this case" : "Start a profitability case"}
           <ArrowRight size={16} />
         </button>
         {error && <span className="text-[13px] text-muted">{error}</span>}
